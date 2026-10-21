@@ -1,0 +1,8 @@
+.venv/
+build/
+__pycache__/
+*.pyc
+artifacts/runs/
+artifacts/logs/
+manuscript/generated/*.tex
+.DS_Store

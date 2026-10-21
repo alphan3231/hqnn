@@ -1,0 +1,8 @@
+# Base environment is Kaggle's preinstalled image (torch, numpy, scipy, sklearn,
+# pandas are NOT reinstalled to avoid breaking the CUDA build).
+# Quantum stack is installed per-run at pinned versions captured by stage 00.
+pennylane>=0.38,<0.45
+pennylane-lightning>=0.38,<0.45
+qiskit>=1.2,<3
+qiskit-aer>=0.15,<1
+wfdb>=4.1,<5
