@@ -1,0 +1,61 @@
+\begin{table}[t]
+\centering
+\caption{Macro AUC on the held-out PTB-XL test fold (mean $\pm$ s.d. over seeds).}
+\label{tab:headline}
+\begin{tabular}{lccc}
+\toprule
+Configuration & AUC & s.d. & seeds \\
+\midrule
+scaling/classical\_controls\_classical\_q6 & 0.9123 & 0.0002 & 2 \\
+scaling/classical\_controls\_classical\_q8 & 0.9122 & 0.0003 & 2 \\
+missing\_leads/results\_all\_heads\_classical\_all & 0.9120 & 0.0006 & 3 \\
+quantum\_training/results\_classical\_q6 & 0.9119 & 0.0006 & 5 \\
+data\_efficiency/results\_1.0\_heads\_classical\_none\_f1.0 & 0.9119 & 0.0007 & 3 \\
+scaling/classical\_controls\_classical\_q12 & 0.9119 & 0.0005 & 2 \\
+missing\_leads/results\_drop\_V4\_heads\_classical\_drop\_V4 & 0.9117 & 0.0006 & 3 \\
+quantum\_training/results\_classical\_q8 & 0.9117 & 0.0008 & 5 \\
+scaling/classical\_controls\_classical\_q10 & 0.9113 & 0.0001 & 2 \\
+data\_efficiency/results\_0.25\_heads\_classical\_none\_f0.25 & 0.9111 & 0.0002 & 3 \\
+baselines/results\_gru & 0.9107 & 0.0009 & 5 \\
+quantum\_training/results\_classical\_q4 & 0.9076 & 0.0022 & 5 \\
+missing\_leads/results\_drop\_aVF\_heads\_classical\_drop\_aVF & 0.9075 & 0.0004 & 3 \\
+data\_efficiency/results\_1.0\_heads\_quantum\_ring\_f1.0 & 0.9073 & 0.0008 & 3 \\
+missing\_leads/results\_drop\_II\_heads\_classical\_drop\_II & 0.9070 & 0.0004 & 3 \\
+missing\_leads/results\_drop\_V4\_heads\_quantum\_drop\_V4 & 0.9066 & 0.0008 & 3 \\
+scaling/quantum\_q8\_d2\_ring & 0.9065 & 0.0017 & 2 \\
+scaling/classical\_controls\_classical\_q4 & 0.9064 & 0.0022 & 2 \\
+baselines/results\_cnn & 0.9061 & 0.0008 & 5 \\
+quantum\_training/results\_quantum\_q8\_d2\_ring & 0.9060 & 0.0018 & 5 \\
+missing\_leads/results\_all\_heads\_quantum\_all & 0.9056 & 0.0005 & 3 \\
+quantum\_training/results\_quantum\_q6\_d2\_ring & 0.9055 & 0.0004 & 5 \\
+quantum\_noise/results\_depolarising\_q6\_depol0.001 & 0.9042 & 0.0008 & 3 \\
+missing\_leads/results\_drop\_V1\_heads\_classical\_drop\_V1 & 0.9039 & 0.0006 & 3 \\
+scaling/quantum\_q6\_d2\_ring & 0.9036 & 0.0004 & 2 \\
+missing\_leads/results\_drop\_II\_heads\_quantum\_drop\_II & 0.9030 & 0.0007 & 3 \\
+baselines/results\_seresnet & 0.9023 & 0.0017 & 5 \\
+missing\_leads/results\_drop\_aVF\_heads\_quantum\_drop\_aVF & 0.9013 & 0.0011 & 3 \\
+joint\_training/results\_classical\_q6 & 0.9007 & 0.0019 & 5 \\
+baselines/results\_resnet & 0.8999 & 0.0026 & 5 \\
+missing\_leads/results\_drop\_V1\_heads\_quantum\_drop\_V1 & 0.8992 & 0.0017 & 3 \\
+scaling/quantum\_q4\_d2\_ring & 0.8957 & 0.0010 & 2 \\
+quantum\_training/results\_quantum\_q4\_d2\_ring & 0.8929 & 0.0057 & 5 \\
+data\_efficiency/results\_0.25\_heads\_quantum\_ring\_f0.25 & 0.8923 & 0.0014 & 3 \\
+quantum\_noise/results\_depolarising\_q4\_depol0.001 & 0.8920 & 0.0021 & 3 \\
+quantum\_noise/results\_depolarising\_q4\_depol0.01 & 0.8919 & 0.0018 & 3 \\
+quantum\_noise/results\_depolarising\_q4\_depol0.005 & 0.8917 & 0.0022 & 3 \\
+quantum\_noise/results\_depolarising\_q4\_depol0.02 & 0.8906 & 0.0020 & 3 \\
+baselines/results\_transformer & 0.8844 & 0.0012 & 5 \\
+missing\_leads/results\_no\_limb\_heads\_classical\_no\_limb & 0.8756 & 0.0003 & 3 \\
+joint\_training/results\_quantum\_q6\_d2\_ring & 0.8746 & 0.0041 & 5 \\
+missing\_leads/results\_no\_limb\_heads\_quantum\_no\_limb & 0.8741 & 0.0008 & 3 \\
+missing\_leads/results\_no\_precordial\_heads\_classical\_no\_precordial & 0.8740 & 0.0001 & 3 \\
+data\_efficiency/results\_0.05\_heads\_classical\_none\_f0.05 & 0.8727 & 0.0093 & 3 \\
+missing\_leads/results\_no\_precordial\_heads\_quantum\_no\_precordial & 0.8724 & 0.0006 & 3 \\
+missing\_leads/results\_two\_lead\_heads\_quantum\_two\_lead & 0.8478 & 0.0007 & 3 \\
+missing\_leads/results\_two\_lead\_heads\_classical\_two\_lead & 0.8477 & 0.0006 & 3 \\
+data\_efficiency/results\_0.05\_heads\_quantum\_ring\_f0.05 & 0.8468 & 0.0150 & 3 \\
+missing\_leads/results\_one\_lead\_heads\_quantum\_one\_lead & 0.8181 & 0.0014 & 3 \\
+missing\_leads/results\_one\_lead\_heads\_classical\_one\_lead & 0.8145 & 0.0013 & 3 \\
+\bottomrule
+\end{tabular}
+\end{table}

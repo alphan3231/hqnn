@@ -1,0 +1,104 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+
+\title{Lead-Aware Hybrid Quantum Neural Networks for 12-Lead ECG Diagnosis}
+\author{}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We study whether a variational quantum readout adds value over an
+architecture-matched classical readout when both operate on lead-aware features
+extracted from 12-lead electrocardiograms. We train a shared per-lead encoder and
+a graph attention network over the standard 12-lead anatomy, then compare
+readouts on the five PTB-XL diagnostic superclasses under the official
+patient-stratified folds. We report frozen-backbone and jointly trained
+protocols, qubit and depth scaling, data efficiency, missing-lead robustness,
+signal-noise robustness, depolarising and finite-shot quantum noise, and
+ablations of the encoder and lead graph. All numbers reported here are produced
+by the accompanying pipeline; no result is transcribed by hand.
+% Auto-generated headline numbers are injected via generated/abstract.tex.
+\input{generated/abstract}
+\end{abstract}
+
+\section{Introduction}
+Twelve-lead ECGs are structured: each lead observes the same heart from a
+different projection, and diagnostic statements depend on relations between
+leads. Models that flatten leads into channels discard this structure, while
+lead-aware models can encode it explicitly. Separately, variational quantum
+circuits are frequently proposed as compact function approximators, yet
+controlled comparisons against parameter-matched classical readouts on identical
+features are rare. We isolate the two questions: (i) does lead-aware graph
+modelling help, and (ii) does a quantum readout help beyond a classical readout of
+equal width, on the same frozen features, with the same optimiser budget.
+
+\section{Related Work}
+Deep ECG classification on PTB-XL is dominated by one- and two-dimensional
+convolutional networks and transformer variants trained on the official folds
+with macro AUC as the headline metric. Lead-graph models treat the 12 leads as
+nodes; our lead graph follows standard limb and precordial adjacency. Hybrid
+quantum-classical models typically place a small variational circuit after a
+classical encoder; our contribution is the controlled design of that comparison
+rather than a new circuit primitive.
+
+\section{Method}
+\subsection{Lead-aware backbone}
+Each of the 12 leads $x_\ell \in \mathbb{R}^{1000}$ is passed through a shared
+encoder $E$ to a token $z_\ell = E(x_\ell) \in \mathbb{R}^{d}$. A graph attention
+network over the lead graph $G$ produces contextualised tokens, and attention
+pooling yields $h \in \mathbb{R}^{d}$.
+\subsection{Readouts}
+The quantum readout projects $h$ to $n$ angles, applies $L$ layers of
+$R_Y$--$R_Z$ rotations with a chosen entanglement topology, and reads
+$\langle Z_i \rangle$ for $i=1..n$; a linear map produces the five logits. The
+classical control has the same projection width, a GELU nonlinearity in place of
+the circuit, and the same linear output, so parameter counts and optimiser
+settings are matched.
+\subsection{Training}
+Multi-label binary cross-entropy with positive-class weighting, AdamW,
+cosine learning-rate decay, early stopping on validation macro AUC. Folds 1--8
+train, 9 validates, 10 tests; no patient crosses a split.
+
+\section{Experiments}
+\subsection{Dataset}
+PTB-XL v1.0.3 (21,837 records, 18,885 patients) from the PhysioNet mirror,
+validated for structure, lead order, waveform integrity and fold disjointness
+before training. Signals are band-pass filtered (0.5--40\,Hz) and per-lead
+$z$-scored.
+\subsection{Baselines}
+Five deep models (1D CNN, ResNet, SE-ResNet, bi-GRU, transformer) over all 12
+channels, and four feature-based models (logistic regression, random forest,
+histogram gradient boosting, MLP) on 252 handcrafted per-lead features.
+\subsection{Protocols}
+Frozen backbone: the backbone is trained once with the classical readout, then
+its features are cached and both readouts are trained on them. Joint: encoder,
+graph and readout are fine-tuned together. Multi-label perturbations are applied
+at the signal level, never to cached features.
+
+\input{generated/results}
+\input{generated/tables}
+
+\section{Discussion}
+Interpretation is limited to what the paired comparisons support: any advantage
+of the quantum readout is stated only where the Holm-corrected test across seeds
+is significant, and otherwise reported as a null result. Simulator-level quantum
+results do not establish an advantage on physical hardware, and the depolarising
+and finite-shot sweeps quantify how quickly any such advantage would erode.
+
+\section{Limitations}
+Simulation only; no hardware execution. Single-centre cohort. Diagnostic
+superclasses rather than fine-grained statements. The frozen-backbone protocol
+measures readout capacity, not end-to-end quantum benefit.
+
+\section{Conclusion}
+\input{generated/conclusion}
+
+\end{document}
