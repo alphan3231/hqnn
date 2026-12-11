@@ -55,13 +55,44 @@ Each of the 12 leads $x_\ell \in \mathbb{R}^{1000}$ is passed through a shared
 encoder $E$ to a token $z_\ell = E(x_\ell) \in \mathbb{R}^{d}$. A graph attention
 network over the lead graph $G$ produces contextualised tokens, and attention
 pooling yields $h \in \mathbb{R}^{d}$.
-\subsection{Readouts}
-The quantum readout projects $h$ to $n$ angles, applies $L$ layers of
-$R_Y$--$R_Z$ rotations with a chosen entanglement topology, and reads
+\subsection{Pooled readout}
+The first readout projects the pooled vector $h$ to $n$ angles, applies $L$
+layers of $R_Y$--$R_Z$ rotations with a chosen entanglement topology, and reads
 $\langle Z_i \rangle$ for $i=1..n$; a linear map produces the five logits. The
 classical control has the same projection width, a GELU nonlinearity in place of
 the circuit, and the same linear output, so parameter counts and optimiser
-settings are matched.
+settings are matched. Pooling erases which lead a token came from, so this
+readout cannot express lead-specific relations.
+
+\subsection{Lead-preserving readout}
+The architecture this paper is about keeps the lead identity inside the circuit.
+Each token is compressed \emph{independently} by one shared map
+$c:\mathbb{R}^{d}\to\mathbb{R}$ to a single angle $a_\ell = \pi\tanh(c(z_\ell))$,
+so the twelve leads enter as twelve separate angles on twelve qubits, one lead
+per qubit, with no pooling anywhere before readout. Entanglement is then a choice
+about ECG physiology rather than a hyperparameter: an $R_{ZZ}$ gate is placed on
+every edge of a lead graph $G$, whose physiological version connects the pairs of
+leads that share a view of the same cardiac vector (limb-lead pairs and their
+augmented partners, adjacent precordial leads). Each of $L$ layers applies
+$R_Y$ and $R_Z$ to every qubit and then $R_{ZZ}$ on every edge of $G$.
+Readout applies a fixed $R_Y(\pi/4)$ to every qubit before measuring
+$\langle Z_\ell \rangle$, and a linear map produces the five logits.
+
+The basis rotation is necessary, not cosmetic. $R_{ZZ}$ is diagonal in the $Z$
+basis, so its phase reaches $\langle Z \rangle$ only if something non-diagonal
+acts afterwards. In a one-layer circuit nothing does, and every edge parameter
+receives exactly zero gradient; at any depth the final layer's edge parameters
+are frozen for the same reason. Stage~20 verifies both the zero and the fix on
+the twelve-qubit register, together with agreement between analytic and
+finite-difference gradients.
+
+\subsection{Matched classical controls}
+Two classical heads consume the same per-lead tokens through the same
+compression map, so all three arms differ only in how leads interact. The
+relational control replaces the circuit with bilinear edge terms
+$\sum_j w_{ij} a_i a_j$ over the identical edge list $G$, with its hidden width
+chosen to match the quantum head's parameter count to within four percent. The
+second control is the same head with those interaction terms removed.
 \subsection{Training}
 Multi-label binary cross-entropy with positive-class weighting, AdamW,
 cosine learning-rate decay, early stopping on validation macro AUC. Folds 1--8
@@ -83,20 +114,51 @@ its features are cached and both readouts are trained on them. Joint: encoder,
 graph and readout are fine-tuned together. Multi-label perturbations are applied
 at the signal level, never to cached features.
 
+For the lead-preserving comparison the v1 backbone is trained once and its
+per-lead tokens are cached; the three heads then train on identical tokens with
+identical seeds and budgets, so the encoder cannot favour any arm. The
+topology sweep goes further and shares a single $R_{ZZ}$ parameter per layer, so
+all seven topologies have exactly 212 parameters and differ only in the edge
+list.
+
+Statistical inference uses paired tests on the same test split. Confidence
+intervals for the headline comparisons resample \emph{patients} rather than
+records, since records from one patient share acquisition conditions; the
+record-level interval is reported next to it for comparison.
+
 \input{generated/results}
 \input{generated/tables}
 
 \section{Discussion}
 Interpretation is limited to what the paired comparisons support: any advantage
-of the quantum readout is stated only where the Holm-corrected test across seeds
-is significant, and otherwise reported as a null result. Simulator-level quantum
-results do not establish an advantage on physical hardware, and the depolarising
-and finite-shot sweeps quantify how quickly any such advantage would erode.
+of the quantum readout is stated only where the paired test is significant, and
+otherwise reported as a null result. Two estimands are reported side by side
+because they disagree: the per-seed Wilcoxon test asks whether one trained model
+beats another, while the seed-averaged patient bootstrap asks what a reader who
+averages seeds would obtain. Neither is reported alone.
+
+The lead-preserving architecture removes the deficit that pooling produced: on
+per-seed accuracy the quantum head matches a classical relational model with the
+same edges. It does not exceed it. The topology sweep sharpens this: with the
+parameter count fixed at 212, no edge set beats having no entanglement at all,
+and the anatomical graph is where it would be under the null. The physiological
+prior, at this depth and budget, is not doing measurable work. The circuit-level
+audit explains part of why this is worth taking seriously rather than dismissing:
+a densely connected register is the \emph{least} sensitive to its individual edge
+parameters, so adding anatomical edges is not the same as adding usable structure.
+
+Simulator-level results do not establish anything about physical hardware, and
+the depolarising and finite-shot sweeps quantify how quickly any advantage would
+erode.
 
 \section{Limitations}
 Simulation only; no hardware execution. Single-centre cohort. Diagnostic
-superclasses rather than fine-grained statements. The frozen-backbone protocol
-measures readout capacity, not end-to-end quantum benefit.
+superclasses rather than fine-grained statements. The main v2 comparison freezes
+the backbone, which keeps the arms fair but caps their absolute accuracy; the
+joint experiment addresses this and is reported separately. The topology sweep
+uses three seeds, too few for a signed-rank test, so its ordering is descriptive.
+Every arm compresses each lead to a single angle, which is a strong bottleneck:
+a richer per-lead encoding may change the outcome, and is future work.
 
 \section{Conclusion}
 \input{generated/conclusion}

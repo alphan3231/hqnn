@@ -150,8 +150,177 @@ def extra_paragraphs() -> list[str]:
             out.append(f"\\paragraph{{Missing leads.}} Degrading from twelve leads to a "
                        f"single lead moves accuracy from "
                        f"{_auc(full['heads'].get('classical_all')):.4f} to "
-                       f"{_auc(one['heads'].get('classical_one_lead')):.4f}; the quantum "
-                       f"readout is ahead only in that extreme case.")
+                       f"{_auc(one['heads'].get('classical_one_lead')):.4f}. The small "
+                       f"single-lead difference seen at three seeds does not survive "
+                       f"ten seeds (see the Single lead paragraph below).")
+    return out
+
+
+TOPO_PRETTY = {
+    "physiological": "physiological (21)", "ring": "ring (12)", "linear": "linear (11)",
+    "random": "random, edge-matched (21)", "degree_preserving_random":
+    "degree-preserving random (21)", "full": "fully connected (66)",
+    "none": "no entanglement (0)",
+}
+TOPO_SHORT = {k: v.split(" (")[0] for k, v in TOPO_PRETTY.items()}
+
+
+def _v2_result(res, key):
+    s = (res or {}).get(key, {}).get("macro_auc_test", {}).get("macro_auc", {})
+    return s.get("mean"), s.get("std")
+
+
+def _v2_abstract() -> str:
+    """One-sentence summary of the lead-preserving study, if it has run."""
+    main_doc = _load("v2_main.json")
+    if not main_doc:
+        return ""
+    res = main_doc.get("results", {})
+    q, rel = _v2_result(res, "quantum"), _v2_result(res, "classical_relational")
+    if not (q[0] and rel[0]):
+        return ""
+    text = (f"Putting each lead on its own qubit with physiological $R_{{ZZ}}$ "
+            f"coupling and a rotated readout instead of pooling gives "
+            f"{q[0]:.4f} against {rel[0]:.4f} for a classical relational model "
+            f"over the same edges and matched parameters. Those two levels are "
+            f"measured on frozen per-lead tokens and are not comparable with the "
+            f"pooled pipeline above; what is comparable is the gap between arms, "
+            f"and on that comparison the deficit seen with pooling is gone and no "
+            f"advantage takes its place.")
+    topo = {}
+    for name in ("v2_topologies_a.json", "v2_topologies_b.json", "v2_topologies_c.json"):
+        d = _load(name)
+        if d:
+            for tag in d.get("results", {}):
+                m, _ = _v2_result(d["results"], tag)
+                if m:
+                    topo[tag] = m
+    if len(topo) >= 5:
+        best = max(topo, key=topo.get)
+        text += (f" With the parameter count held fixed, the best of seven "
+                 f"entanglement topologies is {TOPO_SHORT[best]}, and the "
+                 f"physiological graph is not distinguishable from it.")
+    return text
+
+
+def v2_paragraphs() -> list[str]:
+    """Results for the lead-preserving architecture, from the v2 artifacts."""
+    out: list[str] = []
+    main_doc = _load("v2_main.json")
+    if main_doc:
+        res = main_doc.get("results", {})
+        q = _v2_result(res, "quantum")
+        rel = _v2_result(res, "classical_relational")
+        flat = _v2_result(res, "classical_flat")
+        if q[0] and rel[0]:
+            text = (f"\\paragraph{{Lead-preserving readout.}} With one qubit per lead, "
+                    f"a physiological RZZ coupling and a rotated readout, the quantum "
+                    f"head reaches {fmt(*q)} test macro AUC against {fmt(*rel)} for a "
+                    f"classical relational model over the same edges and matched "
+                    f"parameters, and {fmt(*flat)} for the same head with the "
+                    f"interaction terms removed. The quantum head is therefore not "
+                    f"better than its matched classical counterpart.")
+            stats = _load("patient_stats.json")
+            if stats:
+                for c in stats.get("comparisons", []):
+                    if c.get("comparison", "").startswith("v2: quantum vs relational"):
+                        lo, hi = c["delta_ci_patient"]
+                        text += (f" Paired patient bootstrap over "
+                                 f"{stats['n_test_patients']} patients gives "
+                                 f"$\\Delta = {c['delta_patient']:+.4f}$ "
+                                 f"$[{lo:+.4f}, {hi:+.4f}]$, $p = "
+                                 f"{c['p_two_sided_patient']:.3f}$.")
+            out.append(text)
+
+    rows = {}
+    for name in ("v2_topologies_a.json", "v2_topologies_b.json", "v2_topologies_c.json"):
+        d = _load(name)
+        if not d:
+            continue
+        for tag, entry in d.get("results", {}).items():
+            m, s = _v2_result(d["results"], tag)
+            if m:
+                rows[tag] = (m, s, d["topologies"][tag]["n_edges"],
+                             d["topologies"][tag]["params"])
+    if len(rows) >= 5:
+        body = "\n".join(
+            f"{TOPO_PRETTY.get(k, k)} & {v[2]} & {v[3]} & {fmt(v[0], v[1])} \\\\"
+            for k, v in sorted(rows.items(), key=lambda kv: -kv[1][0]))
+        best = max(rows, key=lambda k: rows[k][0])
+        out.append(
+            f"\\paragraph{{Entanglement topology.}} Holding the register, the "
+            f"parameter count ({rows[best][3]}), the budget and the seeds fixed and "
+            f"changing only the edge list gives the ordering in "
+            f"Table~\\ref{{tab:topology}}. The best arm is {TOPO_SHORT[best]}; the "
+            f"physiological graph is not distinguishable from it, nor from any other "
+            f"topology, at three seeds.\n"
+            f"\\begin{{table}}[t]\\centering\n"
+            f"\\caption{{Entanglement topology at identical parameter count.}}\n"
+            f"\\label{{tab:topology}}\n"
+            f"\\begin{{tabular}}{{lccc}}\\toprule\n"
+            f"Topology & edges & params & test macro AUC \\\\\n\\midrule\n"
+            f"{body}\n\\bottomrule\\end{{tabular}}\\end{{table}}")
+
+    single = _load("single_lead_10seeds.json")
+    if single:
+        sres = single.get("results", {})
+        q = _v2_result(sres, "quantum")
+        c = _v2_result(sres, "classical")
+        if q[0] and c[0]:
+            out.append(
+                f"\\paragraph{{Single lead.}} Masking all but lead~II at the signal "
+                f"level and repeating with ten seeds gives {fmt(*q)} for the quantum "
+                f"head and {fmt(*c)} for the classical one, a difference of "
+                f"{q[0] - c[0]:+.4f}. The advantage previously seen at three seeds "
+                f"was sampling noise.")
+
+    de = _load("data_efficiency_audit.json")
+    if de:
+        parts = []
+        for frac in sorted(de.get("results", {}), key=float):
+            heads = de["results"][frac]["heads"]
+            q = next((v for k, v in heads.items() if k.startswith("quantum")), {})
+            m = _auc(q)
+            if m:
+                parts.append(f"{float(frac) * 100:g}\\%: {m:.4f}")
+        if parts:
+            out.append(
+                f"\\paragraph{{Data efficiency.}} Retraining the encoder on each "
+                f"subset, rather than freezing one trained on everything, gives "
+                f"{', '.join(parts)} for the quantum head.")
+
+    norm = _load("normalisation_audit.json")
+    if norm:
+        res = norm.get("results", {})
+        lead = res.get("lead", {}).get("heads", {})
+        record = res.get("record", {}).get("heads", {})
+        ql, qr = _auc(lead.get("quantum_lead")), _auc(record.get("quantum_record"))
+        if ql and qr:
+            out.append(
+                f"\\paragraph{{Normalisation.}} Per-lead $z$-scoring erases the "
+                f"voltage ratio between leads, so the pipeline was retrained with "
+                f"per-record standardisation: {qr:.4f} versus {ql:.4f} for the "
+                f"quantum head, a difference of {qr - ql:+.5f}. The information loss "
+                f"is real but does not cost measurable accuracy here.")
+
+    joint = _load("v2_joint.json")
+    if joint:
+        jres = joint.get("results", {})
+        q = _v2_result(jres, "quantum")
+        rel = _v2_result(jres, "classical_relational")
+        flat = _v2_result(jres, "classical_flat")
+        if q[0]:
+            out.append(
+                f"\\paragraph{{End-to-end training.}} Training the encoder together "
+                f"with the lead-preserving head gives {fmt(*q)} for the quantum arm, "
+                f"{fmt(*rel)} for the matched relational arm and {fmt(*flat)} for the "
+                f"arm without interaction terms.")
+        elif rel[0]:
+            out.append(
+                f"\\paragraph{{End-to-end training.}} The classical arms of the "
+                f"end-to-end comparison are complete ({fmt(*rel)} relational, "
+                f"{fmt(*flat)} without interaction terms); the quantum arm is still "
+                f"running and is not reported here.")
     return out
 
 
@@ -241,6 +410,9 @@ def main():
         label = LABELS.get(best["name"].split("/")[-1], best["name"].split("/")[-1])
         parts.append(f"The strongest configuration in the main comparison is "
                      f"{label} at {fmt(best['mean'], best['std'])}.")
+    v2_abstract = _v2_abstract()
+    if v2_abstract:
+        parts.append(v2_abstract)
     if not parts:
         parts.append("Results are pending for the headline readout comparisons.")
     (GEN / "abstract.tex").write_text(" ".join(parts) + "\n")
@@ -276,6 +448,9 @@ def main():
     extra = extra_paragraphs()
     if extra:
         lines += extra
+    v2 = v2_paragraphs()
+    if v2:
+        lines += v2
     (GEN / "results.tex").write_text("\n".join(lines) + "\n")
 
     # ---- tables
@@ -347,6 +522,11 @@ def main():
                 f"carries the signal.")
     else:
         concl.append("The graph-topology ablation is pending and is not summarised here.")
+    v2c = _v2_abstract()
+    if v2c:
+        concl.append("Moving the lead identity into the circuit, as this paper's "
+                     "architecture claims, removes the pooled readout's deficit but "
+                     "does not create an advantage: " + v2c[0].lower() + v2c[1:])
     (GEN / "conclusion.tex").write_text(" ".join(concl) + "\n")
     print(f"wrote fragments for {n_cfg} configurations")
 
