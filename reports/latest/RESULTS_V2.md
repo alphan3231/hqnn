@@ -168,10 +168,12 @@ The curve is still monotone, but the low-data end is lower than v1 reported — 
 
 Per-lead z-scoring sets every lead to unit variance and so erases the voltage ratio between leads. That is a real information loss in principle; this stage measures whether it costs accuracy.
 
-| head | AUC |
-|---|---|
-| record | — |
-| lead | — |
+| normalisation | backbone test AUC | quantum head | classical head |
+|---|---|---|---|
+| per-lead z | 0.9090 | 0.9033 ± 0.0029 (3) | 0.9111 ± 0.0002 (3) |
+| per-record z | 0.9102 | 0.9033 ± 0.0021 (3) | 0.9113 ± 0.0004 (3) |
+
+Differences (record − lead): quantum -0.00002, classical +0.00022, backbone +0.00117. All three are smaller than the seed s.d. of their own arms, so per-lead z-scoring removes the amplitude ratio **without a measurable accuracy cost** on this dataset. That is a negative result worth recording: the concern was real in principle, and there is no evidence it needs a pipeline change.
 
 ## 6. Patient-clustered paired bootstrap (all comparisons)
 

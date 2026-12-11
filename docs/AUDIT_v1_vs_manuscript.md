@@ -212,11 +212,11 @@ veri ucu v1'in raporladığından düşük — fark, denetimin bulduğu sızınt
 
 Aynı süreçte, aynı programla eğitilen iki mod:
 
-| ölçüm | lead z | record z | fark |
+| ölçüm | lead z | record z | fark (record − lead) |
 |---|---|---|---|
-| kuantum head | 0.9033 | 0.9033 | +0.00002 |
-| klasik head | 0.9111 | 0.9113 | −0.0002 |
-| backbone | 0.9090 | 0.9102 | −0.0012 |
+| kuantum head | 0.9033 | 0.9033 | −0.00002 |
+| klasik head | 0.9111 | 0.9113 | +0.0002 |
+| backbone | 0.9090 | 0.9102 | +0.0012 |
 
 Lead başına z-skor amplitüd oranını gerçekten siliyor — bu bir bilgi kaybı — ama
 bu veri kümesinde **ölçülebilir bir doğruluk maliyeti yok**; üç fark da seed
