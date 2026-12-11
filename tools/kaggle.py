@@ -123,10 +123,18 @@ def wait_dataset_ready(ref: str, timeout_s: int = 600) -> None:
     print(f"WARNING: {ref} not reported ready within {timeout_s}s")
 
 
+def _slug(stage: str) -> str:
+    """Kaggle slugifies underscores in kernel titles to hyphens."""
+    return f"{OWNER}/lahqnn-{stage}".lower().replace("_", "-")
+
+
 def _script_for(stage: str) -> Path:
+    exact = NOTEBOOKS / f"{stage}.py"
+    if exact.exists():
+        return exact
     hits = sorted(NOTEBOOKS.glob(f"{stage}_*.py"))
     if not hits:
-        raise SystemExit(f"no notebook script matching {stage}_*.py")
+        raise SystemExit(f"no notebook script matching {stage}.py or {stage}_*.py")
     return hits[0]
 
 
@@ -134,7 +142,7 @@ def push(stage: str, gpu=False, internet=True, datasets=(), wait=False,
          timeout_h=9.0, machine="nvidiaTeslaT4") -> str:
     script = _script_for(stage)
     title = "LAHQNN " + stage
-    slug = f"lahqnn-{stage}".lower()
+    slug = f"lahqnn-{stage}".lower().replace("_", "-")
     ref = f"{OWNER}/{slug}"
     out = KERNELS / slug
     if out.exists():
@@ -189,12 +197,11 @@ def wait_for(ref: str, timeout_h=9.0, interval=60) -> str:
 
 
 def status(stage: str):
-    print(capture([_bin(), "kernels", "status",
-                   f"{OWNER}/lahqnn-{stage}".lower()]))
+    print(capture([_bin(), "kernels", "status", _slug(stage)]))
 
 
 def logs(stage: str, tail=200):
-    ref = f"{OWNER}/lahqnn-{stage}".lower()
+    ref = _slug(stage)
     kaggle = _bin()
     dst = ARTIFACTS / "logs" / f"lahqnn-{stage}"
     dst.mkdir(parents=True, exist_ok=True)
@@ -206,7 +213,7 @@ def logs(stage: str, tail=200):
 
 
 def output(stage: str):
-    ref = f"{OWNER}/lahqnn-{stage}".lower()
+    ref = _slug(stage)
     dst = ARTIFACTS / "runs" / f"lahqnn-{stage}"
     dst.mkdir(parents=True, exist_ok=True)
     sh([_bin(), "kernels", "output", ref, "-p", str(dst)])
