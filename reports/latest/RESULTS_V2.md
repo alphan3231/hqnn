@@ -118,15 +118,20 @@ heads collapses from 0.005 AUC (v1, p < 0.001) to a coin flip on per-seed means.
 
 Identical register, identical parameter count (212), identical budget; only the
 edge list changes.
-**Incomplete:** missing physiological, ring, linear. Numbers below are not the final table.
-
 
 | topology | edges | params | test macro AUC |
 |---|---|---|---|
 | no entanglement (0) | 0 | 212 | 0.8469 ± 0.0028 (3) |
+| physiological (21 anatomical edges) | 21 | 212 | 0.8460 ± 0.0024 (3) |
 | random, edge-matched (21) | 21 | 212 | 0.8446 ± 0.0046 (3) |
 | fully connected (66) | 66 | 212 | 0.8445 ± 0.0016 (3) |
+| ring (12) | 12 | 212 | 0.8424 ± 0.0040 (3) |
 | degree-preserving random (21) | 21 | 212 | 0.8411 ± 0.0068 (3) |
+| linear (11) | 11 | 212 | 0.8407 ± 0.0026 (3) |
+
+**Reading.** The best arm is **no entanglement (0)** at 0.8469. The whole table spans 0.0062 AUC while the largest seed s.d. is 0.0068, so no topology separates from any other beyond noise. The physiological graph comes in at 0.8460, i.e. -0.0009 relative to having **no entanglement at all** — there is no evidence that wiring leads according to their anatomical relations helps at this depth.
+
+Two cautions before reading anything into the ordering. Three seeds cannot support a Wilcoxon test (minimum attainable p = 0.25), and every arm here shares a single RZZ parameter per layer, which is a weaker model than the per-edge version used in §3. This sweep is an internal comparison of connectivity, and only that.
 
 ## 4b. End-to-end (joint) training
 
@@ -165,8 +170,8 @@ Per-lead z-scoring sets every lead to unit variance and so erases the voltage ra
 
 | head | AUC |
 |---|---|
-| quantum_record | 0.9033 ± 0.0021 (3) |
-| classical_record | 0.9113 ± 0.0004 (3) |
+| record | — |
+| lead | — |
 
 ## 6. Patient-clustered paired bootstrap (all comparisons)
 

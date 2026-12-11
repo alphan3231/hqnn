@@ -82,7 +82,7 @@ def collect_topologies():
     return rows
 
 
-def fig_topologies(rows, main):
+def fig_topologies(rows):
     if len(rows) < 3:
         print("skipping topology figure: sweep incomplete", flush=True)
         return
@@ -97,13 +97,13 @@ def fig_topologies(rows, main):
     lo = min(rows[k]["mean"] - rows[k]["std"] for k in rows) - 0.01
     ax.set_xlim(lo, max(rows[k]["mean"] + rows[k]["std"] for k in rows) + 0.004)
     ax.set_xlabel("test macro AUC (mean ± s.d. over seeds)")
-    for key, colour, label in (("classical_relational", CLASSICAL, "classical relational (matched)"),
-                               ("classical_flat", NEUTRAL, "classical flat")):
-        if key in main:
-            m, _ = auc(main[key])
-            ax.axvline(m, color=colour, ls="--", lw=1, label=label)
-    ax.legend(frameon=False, fontsize=7, loc="lower right")
-    ax.set_title("Twelve-qubit lead register, identical parameter count", fontsize=9)
+    # No cross-reference lines here: every arm in this sweep shares one RZZ
+    # parameter per layer, so the stage-15 heads (per-edge parameters) are a
+    # different model and putting them on the same axis would invite a
+    # comparison the sweep cannot support.
+    best = max(rows, key=lambda k: rows[k]["mean"])
+    ax.set_title("Twelve-qubit register, 212 parameters in every arm — "
+                 f"best arm: {PRETTY.get(best, best)}", fontsize=9)
     save(fig, "fig_v2_topologies")
 
 
@@ -196,6 +196,23 @@ def fig_audits(de, single, norm, main):
     save(fig, "fig_v2_audits")
 
 
+def normalisation_summary(norm):
+    """Handle both the per-mode structure and the older flat one."""
+    if not norm:
+        return {}
+    res = norm.get("results", {})
+    if any("heads" in v for v in res.values()):
+        out = {}
+        for mode, v in res.items():
+            for tag, entry in v.get("heads", {}).items():
+                m, s = auc(entry)
+                out[tag] = {"auc": m, "std": s}
+            if v.get("backbone_test_auc") is not None:
+                out[f"backbone_{mode}"] = {"auc": v["backbone_test_auc"]}
+        return out
+    return {k: {"auc": auc(v)[0], "std": auc(v)[1]} for k, v in res.items()}
+
+
 def main():
     main_results = load("v2_main.json")
     rows = collect_topologies()
@@ -205,7 +222,7 @@ def main():
     norm = load("normalisation_audit.json")
 
     if rows:
-        fig_topologies(rows, main_results["results"] if main_results else {})
+        fig_topologies(rows)
     fig_influence(checks)
     fig_entangling(checks)
     fig_audits(de, single, norm, main_results["results"] if main_results else {})
@@ -217,8 +234,7 @@ def main():
                  if "macro_auc_test" in v},
         "single_lead_10seeds": {k: {"auc": auc(v)[0], "std": auc(v)[1]}
                                 for k, v in (single or {}).get("results", {}).items()},
-        "normalisation": {k: {"auc": auc(v)[0], "std": auc(v)[1]}
-                          for k, v in (norm or {}).get("results", {}).items()},
+        "normalisation": normalisation_summary(norm),
         "data_efficiency": ({f: {k: auc(v)[0] for k, v in r["heads"].items()}
                              for f, r in de["results"].items()} if de else {}),
     }

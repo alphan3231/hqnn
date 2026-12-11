@@ -141,11 +141,86 @@ kendi fazı veriliyor; klasik kontrol bu sayıya `best_hidden_for` ile eşleşti
 
 | Aşama | İçerik | Durum |
 |---|---|---|
-| 15 | v2 ana: fizyolojik topoloji, quantum + relational + flat, 5 seed | çalışıyor |
-| 16a/b/c | Topoloji taraması: fizyolojik, ring, linear, random, degree-preserving, full, none (3'er seed) | çalışıyor |
-| 17 | Tek-lead, 10 seed | çalışıyor |
-| 18 | Veri verimliliği, alt küme başına encoder | çalışıyor |
-| 19 | Normalizasyon karşılaştırması (lead vs record) | çalışıyor |
-| — | Hasta düzeyi bootstrap (`tools/patient_stats.py`) | 15 bittiğinde |
+| 15 | v2 ana: fizyolojik topoloji, quantum + relational + flat, 5 seed | **bitti** |
+| 16a/b/c | Topoloji taraması: fizyolojik, ring, linear, random, degree-preserving, full, none (3'er seed) | **bitti** |
+| 17 | Tek-lead, 10 seed | **bitti** |
+| 18 | Veri verimliliği, alt küme başına encoder | **bitti** |
+| 19 | Normalizasyon karşılaştırması (lead vs record, aynı süreçte) | **bitti** |
+| 20 | Devre doğrulaması (gradyan, dolanıklık, lead-etki matrisi) | **bitti** |
+| 22 | Uçtan uca (joint) eğitim | çalışıyor |
+| — | Hasta düzeyi bootstrap (`tools/patient_stats.py`) | **bitti** |
+
+---
+
+## 6. Doğrulanmış bulgular
+
+Sayılar `reports/latest/RESULTS_V2.md` içinde artifact'lardan üretiliyor.
+
+### 6.1 Merkezi iddia test edildi: lead-koruma farkı kapatıyor
+
+v1'de kuantum, eşleştirilmiş klasik readout'un 0.0047 AUC gerisindeydi
+(hasta-bootstrap CI [−0.0068, −0.0025]). Lead kimliği devreye taşınınca bu fark
+seed-başına testte **+0.0012**'ye (p = 0.44) iniyor. Yani v1'in açığı, lead'leri
+havuzlayıp genel bir VQC'ye vermekten kaynaklanıyordu; lead-koruyan mimarinin
+değil.
+
+Ama tersi de doğru: kuantum, **aynı kenar listesine sahip** klasik ilişkisel
+modeli geçmiyor. İki tahminci ters yönde:
+
+| tahminci | Δ (kuantum − ilişkisel) | p |
+|---|---|---|
+| seed-başına Wilcoxon (n=5) | +0.0012 | 0.44 |
+| 5-seed ensemble, hasta-bootstrap | −0.0072 | 0.014 |
+
+Fark, ilişkisel kolun seed varyansının daha yüksek olmasından (0.0049'a karşı
+0.0031) ve ensemble'ın ondan daha çok kazanmasından geliyor. Tek birini raporlamak
+sonucu seçmek olurdu; ikisi de yazılıyor.
+
+### 6.2 Fizyolojik topoloji yük taşımıyor
+
+Yedi topoloji, aynı 212 parametre, aynı bütçe:
+
+| topoloji | AUC |
+|---|---|
+| entanglement yok | 0.8469 ± 0.0028 |
+| fizyolojik (21) | 0.8460 ± 0.0024 |
+| random (21) | 0.8446 ± 0.0046 |
+| tam bağlı (66) | 0.8445 ± 0.0016 |
+| ring (12) | 0.8424 ± 0.0040 |
+| derece-koruyan random (21) | 0.8411 ± 0.0068 |
+| linear (11) | 0.8407 ± 0.0026 |
+
+Tablonun tamamı 0.0062 AUC; en büyük seed s.d. 0.0068. **Hiçbir topoloji
+gürültünün ötesine ayrışmıyor ve en iyi kol hiç dolanıklık olmayan kol.**
+Fizyolojik grafik, dolanıklığı tamamen kaldırmaya göre −0.0009. Üç seed ile
+Wilcoxon'un ulaşabileceği en küçük p 0.25; bu yüzden burada test değil, aralık
+raporlanıyor.
+
+### 6.3 Tek-lead avantajı gürültüydü
+
+10 seed: kuantum 0.8128 ± 0.0014, klasik 0.8125 ± 0.0014, Δ = +0.0003. v1'in
+3-seed'lik +0.0036'sı (patient CI [+0.0016, +0.0056]) seed gürültüsüymüş. El
+yazmasındaki "kuantum yalnızca uç durumda önde" cümlesi kaldırılmalı.
+
+### 6.4 Veri verimliliği: sızıntı nicelendi
+
+Encoder her kesirde yalnızca kendi alt kümesini görüyor: %5 → 0.762 / %25 → 0.860
+/ %100 → 0.903 (kuantum), klasik 0.766 / 0.868 / 0.911. Eğri monoton, ama düşük
+veri ucu v1'in raporladığından düşük — fark, denetimin bulduğu sızıntının boyutu.
+
+### 6.5 Normalizasyon: ilke doğru, maliyet ölçülemedi
+
+Aynı süreçte, aynı programla eğitilen iki mod:
+
+| ölçüm | lead z | record z | fark |
+|---|---|---|---|
+| kuantum head | 0.9033 | 0.9033 | +0.00002 |
+| klasik head | 0.9111 | 0.9113 | −0.0002 |
+| backbone | 0.9090 | 0.9102 | −0.0012 |
+
+Lead başına z-skor amplitüd oranını gerçekten siliyor — bu bir bilgi kaybı — ama
+bu veri kümesinde **ölçülebilir bir doğruluk maliyeti yok**; üç fark da seed
+s.d.'sinin altında. Kaydedilmesi gereken negatif sonuç: pipeline'ı değiştirmek
+için ölçümden gelen bir sebep yok.
 
 Sonuçlar gelmeden el yazması güncellenmeyecek.
