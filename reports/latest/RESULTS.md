@@ -3,6 +3,12 @@
 PTB-XL v1.0.3 (21,799 records / 18,869 patients), official patient-stratified folds: train 1–8, validation 9, test 10. Metric: macro AUC on the test fold.
 All values are mean ± s.d. across seeds; every number is generated from the stage artifacts by `tools/report.py`.
 
+> **This file covers the v1 study — the pooled readout.** It is preserved unchanged.
+> The lead-preserving architecture (one qubit per lead, physiological RZZ) was run as a
+> separate study; its results are in [`RESULTS_V2.md`](RESULTS_V2.md) and are not
+> comparable with these absolute levels, because the v2 heads train on frozen per-lead
+> tokens rather than the full pooled pipeline.
+
 ## Classical deep baselines (12-channel, 5 seeds)
 
 | model | macro AUC | seeds |

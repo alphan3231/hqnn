@@ -147,7 +147,7 @@ kendi fazı veriliyor; klasik kontrol bu sayıya `best_hidden_for` ile eşleşti
 | 18 | Veri verimliliği, alt küme başına encoder | **bitti** |
 | 19 | Normalizasyon karşılaştırması (lead vs record, aynı süreçte) | **bitti** |
 | 20 | Devre doğrulaması (gradyan, dolanıklık, lead-etki matrisi) | **bitti** |
-| 22 | Uçtan uca (joint) eğitim | çalışıyor |
+| 22 | Uçtan uca (joint) eğitim | **bitti** |
 | — | Hasta düzeyi bootstrap (`tools/patient_stats.py`) | **bitti** |
 
 ---
@@ -222,5 +222,16 @@ Lead başına z-skor amplitüd oranını gerçekten siliyor — bu bir bilgi kay
 bu veri kümesinde **ölçülebilir bir doğruluk maliyeti yok**; üç fark da seed
 s.d.'sinin altında. Kaydedilmesi gereken negatif sonuç: pipeline'ı değiştirmek
 için ölçümden gelen bir sebep yok.
+
+### 6.6 Uçtan uca (joint) eğitim ayırmıyor
+
+Encoder ve head birlikte, 3 seed: kuantum 0.8319 ± 0.0019, klasik ilişkisel
+0.8280 ± 0.0111, etkileşimsiz 0.8327 ± 0.0056. Kollar arası açıklık 0.0048 —
+iki kolun seed s.d.'sinden küçük, ve 3 seed Wilcoxon'un en küçük p'si 0.25.
+
+Dikkat çeken nokta: joint eğitim **tüm** kolları donmuş token seviyesinin altına
+indiriyor (0.83 vs 0.85), klasik kollar dahil. Yani düşüş kuantuma özgü değil;
+tek-açı/lead darboğazına karşı joint programın yetersizliği. Bu deney
+"klasik kazanıyor" demiyor — "bu bütçede ayrışma yok" diyor.
 
 Sonuçlar gelmeden el yazması güncellenmeyecek.
