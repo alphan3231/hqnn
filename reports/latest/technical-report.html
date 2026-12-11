@@ -1,0 +1,871 @@
+<title>LA-HQNN Teknik Rapor</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,500;8..60,600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+  /* ---- design plan ----------------------------------------------------
+     Palette : cool paper + ink + one teal accent; red/green reserved for
+               signed deltas (semantic, not decorative).
+     Type    : Source Serif 4 for headings (journal register), Inter for body,
+               JetBrains Mono for every measured number and code.
+     Layout  : single measure of ~68ch with a numbered contents rail on wide
+               screens; tables and figures break out of the measure.
+     --------------------------------------------------------------------- */
+  :root {
+    --bg: #f5f7f8;
+    --surface: #ffffff;
+    --surface-2: #eef2f4;
+    --ink: #10161c;
+    --muted: #5a6672;
+    --line: #dbe2e7;
+    --line-strong: #bcc7cf;
+    --accent: #0f5c6b;
+    --accent-soft: #e2eff2;
+    --neg: #9d3327;
+    --neg-soft: #f6e6e3;
+    --pos: #2c6a45;
+    --pos-soft: #e4f0e8;
+    --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    --serif: "Source Serif 4", Iowan Old Style, Georgia, serif;
+    --sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0b1015;
+      --surface: #121a21;
+      --surface-2: #17212a;
+      --ink: #e5ebf0;
+      --muted: #94a3b0;
+      --line: #223039;
+      --line-strong: #35474f;
+      --accent: #5eb3c3;
+      --accent-soft: #10262b;
+      --neg: #e08575;
+      --neg-soft: #2a1715;
+      --pos: #74c295;
+      --pos-soft: #12261b;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0b1015;
+    --surface: #121a21;
+    --surface-2: #17212a;
+    --ink: #e5ebf0;
+    --muted: #94a3b0;
+    --line: #223039;
+    --line-strong: #35474f;
+    --accent: #5eb3c3;
+    --accent-soft: #10262b;
+    --neg: #e08575;
+    --neg-soft: #2a1715;
+    --pos: #74c295;
+    --pos-soft: #12261b;
+    color-scheme: dark;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--sans);
+    font-size: 16px;
+    line-height: 1.62;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .page {
+    max-width: 1120px;
+    margin: 0 auto;
+    padding-block: 3.5rem 5rem;
+  }
+
+  /* ---------- masthead ---------- */
+  .masthead {
+    display: grid;
+    gap: 1.1rem;
+    padding-bottom: 1.6rem;
+    border-bottom: 2px solid var(--ink);
+  }
+  .kicker {
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--muted);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem 1.1rem;
+  }
+  h1 {
+    font-family: var(--serif);
+    font-weight: 600;
+    font-size: clamp(2rem, 4.4vw, 3.1rem);
+    line-height: 1.08;
+    letter-spacing: -0.015em;
+    text-wrap: balance;
+    margin: 0;
+  }
+  .standfirst {
+    max-width: 62ch;
+    font-size: 1.06rem;
+    color: var(--muted);
+    margin: 0;
+  }
+
+  /* ---------- verdict tiles ---------- */
+  .verdicts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: 1px;
+    background: var(--line);
+    border: 1px solid var(--line);
+    margin-top: 0.4rem;
+  }
+  .verdict {
+    background: var(--surface);
+    padding: 1.05rem 1.15rem 1.15rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    min-width: 0;
+  }
+  .verdict b {
+    font-family: var(--mono);
+    font-size: 1.62rem;
+    font-weight: 500;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.1;
+  }
+  .verdict b.neg { color: var(--neg); }
+  .verdict span {
+    font-size: 0.82rem;
+    color: var(--muted);
+    line-height: 1.4;
+  }
+
+  /* ---------- layout: contents rail ---------- */
+  .shell {
+    display: grid;
+    gap: 2.5rem;
+    margin-top: 2.6rem;
+  }
+  @media (min-width: 980px) {
+    .shell { grid-template-columns: 198px minmax(0, 1fr); gap: 3.2rem; }
+    .rail { position: sticky; top: 1.5rem; align-self: start; }
+  }
+  .rail nav {
+    display: flex;
+    flex-direction: column;
+    gap: 0.18rem;
+    font-size: 0.8rem;
+  }
+  .rail nav a {
+    color: var(--muted);
+    text-decoration: none;
+    padding: 0.22rem 0;
+    border-left: 2px solid transparent;
+    padding-left: 0.65rem;
+  }
+  .rail nav a:hover, .rail nav a:focus-visible { color: var(--accent); border-left-color: var(--accent); }
+  @media (max-width: 979px) {
+    .rail { border-bottom: 1px solid var(--line); padding-bottom: 1rem; }
+    .rail nav { flex-flow: row wrap; gap: 0.3rem 0.9rem; }
+    .rail nav a { border-left: 0; padding-left: 0; }
+  }
+  .rail .rail-label {
+    font-family: var(--mono);
+    font-size: 0.66rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 0.55rem;
+  }
+
+  /* ---------- sections ---------- */
+  section { margin-bottom: 3.2rem; }
+  .sec-head {
+    display: flex;
+    align-items: baseline;
+    gap: 0.8rem;
+    border-bottom: 1px solid var(--line-strong);
+    padding-bottom: 0.45rem;
+    margin-bottom: 1.1rem;
+  }
+  .sec-num {
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    color: var(--accent);
+    font-variant-numeric: tabular-nums;
+  }
+  h2 {
+    font-family: var(--serif);
+    font-weight: 600;
+    font-size: 1.5rem;
+    line-height: 1.25;
+    margin: 0;
+    letter-spacing: -0.01em;
+  }
+  h3 {
+    font-family: var(--sans);
+    font-weight: 600;
+    font-size: 0.95rem;
+    letter-spacing: 0.01em;
+    margin: 1.9rem 0 0.55rem;
+  }
+  p, ul, ol { max-width: 68ch; }
+  p { margin: 0 0 0.95rem; }
+  ul, ol { margin: 0 0 1rem; padding-left: 1.15rem; }
+  li { margin-bottom: 0.4rem; }
+  strong { font-weight: 600; }
+  a { color: var(--accent); }
+
+  .lede { font-size: 1.02rem; }
+
+  /* ---------- tables ---------- */
+  .tablewrap {
+    overflow-x: auto;
+    margin: 1.1rem 0 1.4rem;
+    border: 1px solid var(--line);
+    background: var(--surface);
+  }
+  table { border-collapse: collapse; width: 100%; font-size: 0.875rem; }
+  caption {
+    caption-side: top;
+    text-align: left;
+    font-size: 0.78rem;
+    color: var(--muted);
+    padding: 0.6rem 0.85rem 0.45rem;
+    border-bottom: 1px solid var(--line);
+    background: var(--surface-2);
+  }
+  th, td {
+    padding: 0.44rem 0.85rem;
+    text-align: left;
+    border-bottom: 1px solid var(--line);
+    white-space: nowrap;
+  }
+  thead th {
+    font-size: 0.68rem;
+    font-weight: 600;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: var(--muted);
+    background: var(--surface-2);
+  }
+  td.num, th.num { text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; }
+  tbody tr:last-child td { border-bottom: 0; }
+  tr.hi td { background: var(--accent-soft); font-weight: 500; }
+  .neg { color: var(--neg); }
+  .pos { color: var(--pos); }
+
+  /* ---------- figures ---------- */
+  figure {
+    margin: 1.4rem 0 1.7rem;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    padding: 0.9rem 0.9rem 0.75rem;
+  }
+  figure img { display: block; width: 100%; max-width: 100%; height: auto; }
+  figcaption {
+    font-size: 0.78rem;
+    color: var(--muted);
+    margin-top: 0.6rem;
+    line-height: 1.45;
+    max-width: 70ch;
+  }
+  .figgrid { display: grid; gap: 1.1rem; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+  .figgrid figure { margin: 0; }
+
+  /* ---------- callouts ---------- */
+  .note {
+    border-left: 3px solid var(--accent);
+    background: var(--accent-soft);
+    padding: 0.85rem 1rem;
+    margin: 1.2rem 0 1.5rem;
+    font-size: 0.9rem;
+    max-width: 70ch;
+  }
+  .note b { font-weight: 600; }
+  .note.warn { border-left-color: var(--neg); background: var(--neg-soft); }
+
+  /* ---------- diagram ---------- */
+  .diagram {
+    margin: 1.4rem 0;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    padding: 1.1rem;
+    overflow-x: auto;
+  }
+  .diagram svg { display: block; width: 100%; height: auto; max-width: 520px; margin: 0 auto; color: var(--ink); }
+  .diagram text { font-family: var(--mono); }
+  .diagram text.lbl { fill: var(--ink); }
+  .diagram text.dim { fill: var(--muted); }
+
+  /* ---------- code ---------- */
+  pre {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    padding: 0.9rem 1rem;
+    overflow-x: auto;
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    line-height: 1.6;
+    margin: 1rem 0 1.4rem;
+  }
+  code { font-family: var(--mono); font-size: 0.88em; }
+  p code, li code {
+    background: var(--surface-2);
+    padding: 0.08em 0.34em;
+    border-radius: 3px;
+  }
+
+  /* ---------- findings list ---------- */
+  .findings { counter-reset: f; list-style: none; padding: 0; display: grid; gap: 0.85rem; }
+  .findings li {
+    counter-increment: f;
+    display: grid;
+    grid-template-columns: 2rem minmax(0, 1fr);
+    gap: 0.8rem;
+    margin: 0;
+    padding-bottom: 0.85rem;
+    border-bottom: 1px solid var(--line);
+  }
+  .findings li:last-child { border-bottom: 0; }
+  .findings li::before {
+    content: counter(f);
+    font-family: var(--mono);
+    font-size: 0.8rem;
+    color: var(--accent);
+    padding-top: 0.25rem;
+  }
+  .findings b { font-weight: 600; }
+
+  footer {
+    margin-top: 3rem;
+    padding-top: 1.2rem;
+    border-top: 1px solid var(--line-strong);
+    font-size: 0.8rem;
+    color: var(--muted);
+  }
+
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+</style>
+
+<div class="page">
+  <header class="masthead">
+    <div class="kicker">
+      <span>Teknik Rapor</span>
+      <span>11 Aralık 2026</span>
+      <span>PTB-XL v1.0.3</span>
+      <span>74 konfigürasyon</span>
+    </div>
+    <h1>Lead-aware hibrit kuantum modeli 12-lead ECG'de klasik eşdeğerini geçmiyor</h1>
+    <p class="standfirst">
+      Aynı öznitelikler, aynı parametre ölçeği, aynı eğitim bütçesi: 12-lead PTB-XL üzerinde
+      varyasyonel kuantum readout, genişliği eşleşmiş klasik readout'tan sistematik olarak
+      geride. Lead grafiği de yük taşımıyor. Bu rapor 74 konfigürasyonun ölçülmüş sonuçlarını,
+      istatistiğini ve sınırlarını içerir.
+    </p>
+    <div class="verdicts">
+      <div class="verdict">
+        <b class="neg">−0.0069</b>
+        <span>Kuantum − klasik readout, macro AUC. %95 CI [−0.0098, −0.0039], 2.158 test kaydı.</span>
+      </div>
+      <div class="verdict">
+        <b>0.9055 <span style="color:var(--muted)">/</span> 0.9119</b>
+        <span>6 qubit VQC vs aynı genişlikte klasik kontrol (5 seed).</span>
+      </div>
+      <div class="verdict">
+        <b>0.9107 <span style="color:var(--muted)">≈</span> 0.9101</b>
+        <span>Anatomical lead grafiği vs grafsız havuzlama. Fark yok.</span>
+      </div>
+    </div>
+  </header>
+
+  <div class="shell">
+    <aside class="rail">
+      <div class="rail-label">İçindekiler</div>
+      <nav>
+        <a href="#s1">1 · Bulgular</a>
+        <a href="#s2">2 · Soru ve konum</a>
+        <a href="#s3">3 · Veri ve doğrulama</a>
+        <a href="#s4">4 · Model</a>
+        <a href="#s5">5 · Protokoller</a>
+        <a href="#s6">6 · Sonuçlar</a>
+        <a href="#s7">7 · İstatistik</a>
+        <a href="#s8">8 · Mekanizma</a>
+        <a href="#s9">9 · Sınırlar</a>
+        <a href="#s10">10 · Yeniden üretim</a>
+        <a href="#s11">11 · Altyapı</a>
+        <a href="#s12">12 · Sonraki adımlar</a>
+      </nav>
+    </aside>
+
+    <main>
+      <section id="s1">
+        <div class="sec-head"><span class="sec-num">01</span><h2>Bulgular</h2></div>
+        <ol class="findings">
+          <li><span><b>Kuantum readout klasik eşdeğerinden kötü.</b> Dondurulmuş özniteliklerde 6-qubit VQC
+            <b>0.9055 ± 0.0004</b>, aynı genişlikteki klasik readout <b>0.9119 ± 0.0006</b>. Eşleştirilmiş
+            bootstrap Δ = <span class="neg">−0.0069</span> [−0.0098, −0.0039].</span></li>
+          <li><span><b>Uçtan uca eğitimde fark büyüyor.</b> Joint fine-tuning: kuantum 0.8746 ± 0.0041,
+            klasik 0.9007 ± 0.0019 (Δ = −0.026).</span></li>
+          <li><span><b>Qubit eklemek kapatmıyor.</b> 4 → 12 qubit: 0.8957 → 0.9089; klasik kontrol
+            0.9064 → 0.9119 bandında. 12 qubit'te bile ~0.003 geride.</span></li>
+          <li><span><b>Fark gürültü değil.</b> Depolarizing p = 0.02 eğitimde −0.0018 AUC; 1024/4096
+            shot çıkarımda etki ≤ 0.0004. Açık mimari.</span></li>
+          <li><span><b>Lead grafiği yük taşımıyor.</b> Anatomical 0.9107 ≈ grafsız 0.9101 > tam graf
+            0.9033. Katkı paylaşılan per-lead encoder'dan geliyor.</span></li>
+        </ol>
+        <div class="note">
+          <b>Karşılaştırma çerçevesi.</b> Lead-aware model tüm 12-kanal klasik baz çizgileri marjinal
+          geçiyor (0.9119 vs en iyi baz çizgi bi-GRU 0.9107) — ama eşleştirilmiş testte bu fark
+          <b>anlamlı değil</b>: Δ = +0.0018, CI [−0.0036, +0.0074], p = 0.51.
+        </div>
+      </section>
+
+      <section id="s2">
+        <div class="sec-head"><span class="sec-num">02</span><h2>Soru ve literatürdeki konumu</h2></div>
+        <p class="lede">İki soru ayrıştırıldı:</p>
+        <ul>
+          <li><b>Q1 (mimari).</b> 12 lead'i graf düğümü olarak modellemek güçlü bir klasik baz çizgiyi geçer mi?</li>
+          <li><b>Q2 (readout).</b> Aynı öznitelikler üzerinde varyasyonel kuantum devresi, genişliği eşleşmiş
+            klasik bir readout'tan daha iyi mi?</li>
+        </ul>
+        <p>
+          Q2 için tek geçerli tasarım kontrollü olandır: aynı öznitelik vektörü, aynı parametre ölçeği,
+          aynı optimizer bütçesi; yalnızca readout değişir. Literatürde kuantum model genellikle
+          <em>farklı mimarilerle</em> (RNN, CNN) karşılaştırıldığı için encoder, öznitelik ve readout
+          etkileri birbirine karışır.
+        </p>
+        <div class="tablewrap">
+          <table>
+            <caption>İki güncel çalışmaya göre farklar. Her iki makale de yalnızca özet düzeyinde incelendi;
+              split protokolleri doğrulanamadı.</caption>
+            <thead>
+              <tr><th>Eksen</th><th>BMC MIDM (2026)</th><th>J. Cloud Comp. (2026)</th><th>Bu çalışma</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Veri</td><td>MIT-BIH, beat düzeyi</td><td>MIT-BIH + PTB-XL, ikili</td><td>PTB-XL v1.0.3, kayıt düzeyi</td></tr>
+              <tr><td>Etiket</td><td>Aritmi sınıfları</td><td>Anormal / normal</td><td>5 süper sınıf, multi-label</td></tr>
+              <tr><td>Split</td><td>Doğrulanamadı</td><td>Doğrulanamadı</td><td>Resmi fold, hasta örtüşmesi 0</td></tr>
+              <tr><td>Kuantum rolü</td><td>Sınıflandırıcı (QNN, QSVC)</td><td>Sınıflandırıcı + blockchain</td><td>Readout (frozen temsil)</td></tr>
+              <tr><td>Kontrol</td><td>RNN ailesi</td><td>Klasik / DL</td><td>Genişliği eşleşmiş klasik readout</td></tr>
+              <tr><td>İstatistik</td><td>Nokta tahmini</td><td>Nokta tahmini</td><td>5 seed + paired bootstrap + CI</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          PTB-XL'de bildirilen %98.1 doğruluk, 5-sınıf multi-label görevde yayımlanmış tavanın üzerinde;
+          görev tanımının farklı olduğuna işaret eder. Bizim aynı veri kümesindeki subset accuracy'miz
+          0.455, micro-F1 0.716, macro AUC 0.911 — sayılar bu yüzden kıyaslanamaz.
+        </p>
+      </section>
+
+      <section id="s3">
+        <div class="sec-head"><span class="sec-num">03</span><h2>Veri ve doğrulama</h2></div>
+        <p>
+          Üç aday mirror incelendi. <code>physionet/ptbxl-electrocardiography-database</code> yalnızca
+          <code>WFDB/</code> dalga formlarını içeriyor — <code>ptbxl_database.csv</code> ve
+          <code>scp_statements.csv</code> yok, resmi fold'lar kurtarılamıyor. <code>khyeh0719</code>
+          eksiksiz v1.0.1. Seçilen: <code>garethwmch/ptb-xl-1-0-3</code> — resmi v1.0.3, changelog'lar ve
+          87.203 satırlık SHA256SUMS ile.
+        </p>
+        <div class="tablewrap">
+          <table>
+            <caption>Stage 01 doğrulama raporu — tüm kontroller geçti.</caption>
+            <thead><tr><th>Kontrol</th><th>Sonuç</th></tr></thead>
+            <tbody>
+              <tr><td>Kayıt / hasta</td><td class="num">21.799 / 18.869</td></tr>
+              <tr><td>Fold yapısı</td><td class="num">10 fold, 2.173–2.198</td></tr>
+              <tr class="hi"><td>Hasta–fold örtüşmesi</td><td class="num">0</td></tr>
+              <tr><td>Waveform</td><td class="num">(1000, 12), NaN yok, ölü lead yok</td></tr>
+              <tr><td>Lead sırası</td><td class="num">I…V6 — başlıklardan doğrulandı</td></tr>
+              <tr><td>Checksum</td><td class="num">200/200 eşleşti</td></tr>
+              <tr><td>Etiketsiz kayıt</td><td class="num">411 → görev dışı</td></tr>
+              <tr><td>Kullanılabilir</td><td class="num">21.388</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          Split: train = fold 1–8 (17.084), validation = fold 9 (2.146), test = fold 10
+          (2.158 etiketli). Prevalans: NORM .436, MI .251, STTC .240, CD .225, HYP .122.
+        </p>
+      </section>
+
+      <section id="s4">
+        <div class="sec-head"><span class="sec-num">04</span><h2>Model</h2></div>
+        <p>
+          12 lead aynı ağırlıkları paylaşan bir encoder'dan geçer; lead kimliği graf üzerinden gelir.
+          Ön işleme: 4. derece Butterworth 0.5–40 Hz + lead başına z-score, 100 Hz, 10 s.
+        </p>
+        <div class="diagram">
+          <svg viewBox="0 0 460 360" role="img" aria-label="LA-HQNN mimarisi">
+            <defs>
+              <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+                <path d="M0,0 L10,5 L0,10 z" fill="currentColor"></path>
+              </marker>
+            </defs>
+            <g fill="none" stroke="currentColor" stroke-width="1.2">
+              <rect x="70" y="10" width="320" height="34" rx="4"></rect>
+              <rect x="70" y="76" width="320" height="34" rx="4"></rect>
+              <rect x="70" y="142" width="320" height="34" rx="4"></rect>
+              <rect x="70" y="208" width="320" height="34" rx="4"></rect>
+              <rect x="70" y="286" width="150" height="34" rx="4"></rect>
+              <rect x="240" y="286" width="150" height="34" rx="4"></rect>
+              <line x1="230" y1="44" x2="230" y2="72" marker-end="url(#ar)"></line>
+              <line x1="230" y1="110" x2="230" y2="138" marker-end="url(#ar)"></line>
+              <line x1="230" y1="176" x2="230" y2="204" marker-end="url(#ar)"></line>
+              <line x1="190" y1="242" x2="145" y2="282" marker-end="url(#ar)"></line>
+              <line x1="270" y1="242" x2="315" y2="282" marker-end="url(#ar)"></line>
+            </g>
+            <g font-size="12">
+              <text class="lbl" x="230" y="31" text-anchor="middle">x — (B, 12, 1000)</text>
+              <text class="lbl" x="230" y="97" text-anchor="middle">paylaşılan per-lead encoder → (B, 12, 96)</text>
+              <text class="lbl" x="230" y="163" text-anchor="middle">lead GAT ×2 (4 head) + attention pool → h (B, 96)</text>
+              <text class="dim" x="230" y="229" text-anchor="middle">readout seçimi — ölçülen tek değişken</text>
+              <text class="lbl" x="145" y="307" text-anchor="middle">VQC (4/6/8 q)</text>
+              <text class="lbl" x="315" y="307" text-anchor="middle">klasik (eş genişlik)</text>
+              <text class="dim" x="230" y="349" text-anchor="middle">→ 5 logit</text>
+            </g>
+          </svg>
+        </div>
+        <div class="tablewrap">
+          <table>
+            <caption>Parametre sayıları ölçüldü. Kuantum ve klasik readout %2 içinde eşleşiyor, yani fark
+              kapasiteyle açıklanamaz.</caption>
+            <thead><tr><th>Model</th><th class="num">Parametre</th></tr></thead>
+            <tbody>
+              <tr><td>1D CNN (12 ch)</td><td class="num">133.893</td></tr>
+              <tr><td>bi-GRU (12 ch)</td><td class="num">309.925</td></tr>
+              <tr><td>ResNet1D / SE-ResNet1D</td><td class="num">313.413 / 321.453</td></tr>
+              <tr><td>Transformer1D</td><td class="num">493.637</td></tr>
+              <tr class="hi"><td>Frozen readout — klasik 6 wire</td><td class="num">1.277</td></tr>
+              <tr class="hi"><td>Frozen readout — kuantum 6 qubit</td><td class="num">1.301</td></tr>
+              <tr><td>Joint (encoder + GAT + head)</td><td class="num">451.582 / 451.606</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="s5">
+        <div class="sec-head"><span class="sec-num">05</span><h2>Protokoller</h2></div>
+        <div class="tablewrap">
+          <table>
+            <thead><tr><th>Protokol</th><th>Ne yapılıyor</th><th>Leakage koruması</th></tr></thead>
+            <tbody>
+              <tr><td>Frozen</td><td>Backbone bir kez klasik head ile eğitilir, öznitelikler cache'lenir, iki readout aynı özniteliklerde eğitilir</td><td>Cache yalnızca split sınırları korunarak üretilir</td></tr>
+              <tr><td>Joint</td><td>Encoder + GAT + readout birlikte ince ayar</td><td>—</td></tr>
+              <tr><td>Pertürbasyon</td><td>Eksik lead ve gürültü <b>sinyal</b> düzeyinde uygulanır, sonra encoder</td><td>Temiz öznitelik cache'i kullanılmaz</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          Seed: ana karşılaştırmalarda 5 (0–4); scaling ve ablasyonda süre nedeniyle 2–3.
+          Erken durdurma validation macro AUC ile; AdamW + cosine; BCEWithLogitsLoss, train
+          prevalansından <code>pos_weight</code>.
+        </p>
+      </section>
+
+      <section id="s6">
+        <div class="sec-head"><span class="sec-num">06</span><h2>Sonuçlar</h2></div>
+
+        <h3>6.1 · Klasik baz çizgiler</h3>
+        <div class="tablewrap">
+          <table>
+            <caption>12-kanal derin modeller ve 252 el yapımı özellikli modeller, 5 seed.</caption>
+            <thead><tr><th>Model</th><th class="num">Macro AUC</th></tr></thead>
+            <tbody>
+              <tr class="hi"><td>bi-GRU (12 kanal)</td><td class="num">0.9107 ± 0.0009</td></tr>
+              <tr><td>1D CNN</td><td class="num">0.9061 ± 0.0008</td></tr>
+              <tr><td>SE-ResNet1D</td><td class="num">0.9023 ± 0.0017</td></tr>
+              <tr><td>ResNet1D</td><td class="num">0.8999 ± 0.0026</td></tr>
+              <tr><td>Transformer1D</td><td class="num">0.8844 ± 0.0012</td></tr>
+              <tr><td>Gradient boosting (özellik)</td><td class="num">0.8679 ± 0.0020</td></tr>
+              <tr><td>Random forest / LogReg / MLP</td><td class="num">0.8580 / 0.8517 / 0.8425</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>6.2 · Frozen readout — ana sonuç</h3>
+        <div class="tablewrap">
+          <table>
+            <thead><tr><th>Readout</th><th class="num">Macro AUC</th><th class="num">Süre/seed</th></tr></thead>
+            <tbody>
+              <tr class="hi"><td>Klasik, 6 wire</td><td class="num">0.9119 ± 0.0006</td><td class="num">6 s</td></tr>
+              <tr><td>Klasik, 8 wire</td><td class="num">0.9117 ± 0.0008</td><td class="num">7 s</td></tr>
+              <tr><td>Klasik, 4 wire</td><td class="num">0.9076 ± 0.0022</td><td class="num">7 s</td></tr>
+              <tr><td>Kuantum, 8 qubit</td><td class="num">0.9060 ± 0.0018</td><td class="num">268 s</td></tr>
+              <tr><td>Kuantum, 6 qubit</td><td class="num">0.9055 ± 0.0004</td><td class="num">94 s</td></tr>
+              <tr><td>Kuantum, 4 qubit</td><td class="num">0.8929 ± 0.0057</td><td class="num">65 s</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <figure>
+          <img src="figures/fig_headline.png" alt="Ana karşılaştırma: baz çizgiler ve readout'lar, hata çubuklarıyla">
+          <figcaption>Tüm konfigürasyonların test macro AUC değerleri. Kuantum readout'lar (mavi) klasik
+            kontrollerin (turuncu) altında; baz çizgiler (gri) 12-kanal modeller.</figcaption>
+        </figure>
+        <div class="tablewrap">
+          <table>
+            <caption>Eşleştirilmiş bootstrap, 2.158 test kaydı üzerinde 2.000 yeniden örneklem.</caption>
+            <thead><tr><th>Karşılaştırma</th><th class="num">Δ AUC</th><th class="num">%95 CI</th><th class="num">p</th></tr></thead>
+            <tbody>
+              <tr class="hi"><td>Kuantum − klasik readout</td><td class="num neg">−0.0069</td><td class="num">[−0.0098, −0.0039]</td><td class="num">&lt; 0.001</td></tr>
+              <tr><td>Kuantum LA-HQNN − bi-GRU</td><td class="num neg">−0.0051</td><td class="num">[−0.0110, +0.0008]</td><td class="num">0.099</td></tr>
+              <tr><td>Klasik kontrol − bi-GRU</td><td class="num">+0.0018</td><td class="num">[−0.0036, +0.0074]</td><td class="num">0.51</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>6.3 · Joint eğitim</h3>
+        <p>Klasik 0.9007 ± 0.0019 · Kuantum 0.8746 ± 0.0041. İki head de frozen'a göre düşüyor,
+          kuantum çok daha fazla (Δ −0.026).</p>
+
+        <h3>6.4 · Qubit scaling</h3>
+        <div class="tablewrap">
+          <table>
+            <caption>Derinlik 2, ring entanglement. Kuantum monoton artıyor, klasik kontrol sabit —
+              boşluk daralıyor ama kapanmıyor.</caption>
+            <thead><tr><th class="num">Qubit</th><th class="num">Kuantum</th><th class="num">Klasik kontrol</th></tr></thead>
+            <tbody>
+              <tr><td class="num">4</td><td class="num">0.8957 ± 0.0010</td><td class="num">0.9064 ± 0.0022</td></tr>
+              <tr><td class="num">6</td><td class="num">0.9036 ± 0.0004</td><td class="num">0.9123 ± 0.0002</td></tr>
+              <tr><td class="num">8</td><td class="num">0.9065 ± 0.0017</td><td class="num">0.9122 ± 0.0003</td></tr>
+              <tr><td class="num">10</td><td class="num">0.9076 ± 0.0005</td><td class="num">0.9113 ± 0.0001</td></tr>
+              <tr><td class="num">12</td><td class="num">0.9089 ± 0.0003</td><td class="num">0.9119 ± 0.0005</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <figure>
+          <img src="figures/fig_qubit_scaling.png" alt="Qubit sayısına göre test macro AUC, kuantum ve klasik kontrol">
+          <figcaption>Kuantum eğrisi 4 → 12 qubit arasında 0.896 → 0.909; klasik kontrol 0.906 → 0.912
+            bandında kalıyor.</figcaption>
+        </figure>
+
+        <h3>6.5 · Derinlik ve entanglement</h3>
+        <div class="tablewrap">
+          <table>
+            <caption>6 qubit. Derinlik monoton değil: d2 en iyi, d4 d2'nin altına düşüyor.</caption>
+            <thead><tr><th>Konfigürasyon</th><th class="num">Macro AUC</th></tr></thead>
+            <tbody>
+              <tr><td>depth 1, ring</td><td class="num">0.8743 ± 0.0037</td></tr>
+              <tr class="hi"><td>depth 2, ring (referans)</td><td class="num">0.9036 ± 0.0004</td></tr>
+              <tr><td>depth 4, ring</td><td class="num">0.8955 ± 0.0006</td></tr>
+              <tr><td>depth 2, linear</td><td class="num">0.9027 ± 0.0003</td></tr>
+              <tr><td>depth 2, all-to-all</td><td class="num">0.8978 ± 0.0012</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <figure>
+          <img src="figures/fig_depth_topology.png" alt="Derinlik ve topoloji noktaları, referans çizgisiyle">
+          <figcaption>Noktalar derinlik ve topoloji eksenlerini gösterir; kesikli çizgi depth 2 / ring
+            referansı. all-to-all, ring'in altında.</figcaption>
+        </figure>
+
+        <h3>6.6 · Veri verimliliği</h3>
+        <div class="tablewrap">
+          <table>
+            <thead><tr><th class="num">Train kaydı</th><th class="num">Kuantum</th><th class="num">Klasik</th><th class="num">Fark</th></tr></thead>
+            <tbody>
+              <tr><td class="num">854 (%5)</td><td class="num">0.8468</td><td class="num">0.8727</td><td class="num neg">−0.026</td></tr>
+              <tr><td class="num">4.271 (%25)</td><td class="num">0.8923</td><td class="num">0.9111</td><td class="num neg">−0.019</td></tr>
+              <tr><td class="num">17.084 (%100)</td><td class="num">0.9073</td><td class="num">0.9119</td><td class="num neg">−0.005</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <figure>
+          <img src="figures/fig_data_efficiency.png" alt="Veri kesrine göre macro AUC">
+          <figcaption>Kuantum readout daha fazla veriye ihtiyaç duyuyor; fark daralıyor ama kapanmıyor.</figcaption>
+        </figure>
+
+        <h3>6.7 · Eksik lead</h3>
+        <p>
+          12 → 1 lead: 0.9120 → 0.8145 (klasik). Kademeli bozulma her iki tarafta da var; kuantum
+          yalnızca tek-lead uç durumunda çok az önde (0.8181 vs 0.8145) — n = 3 seed, ~0.004 fark,
+          tekrar gerektirir.
+        </p>
+        <figure>
+          <img src="figures/fig_missing_leads.png" alt="Eksik lead koşullarında quantum ve classical head">
+          <figcaption>Lead kaybı arttıkça her iki readout da düşüyor; kuantum açığı büyük ölçüde korunuyor.</figcaption>
+        </figure>
+
+        <h3>6.8 · Sinyal gürültüsü</h3>
+        <p>
+          Gürültü temizlenmiş sinyale ekleniyor: 0.5–40 Hz band-pass 50 Hz'i tamamen silerdi, bu yüzden
+          "pipeline'dan sağ çıkan artık artefakt" protokolü kullanıldı. Kuantum her ailede geride;
+          en kötü durum EMG (0.8731 vs 0.8809).
+        </p>
+        <figure>
+          <img src="figures/fig_ecg_noise.png" alt="Dört gürültü ailesinde AUC düşüşü">
+          <figcaption>Baseline wander, powerline, Gaussian ve EMG. İki eğri paralel düşüyor — kuantumun
+            açığı gürültüyle büyümüyor.</figcaption>
+        </figure>
+
+        <h3>6.9 · Kuantum gürültüsü ve finite-shot</h3>
+        <div class="tablewrap">
+          <table>
+            <caption>Depolarizing eğitim sırasında uygulanıyor; finite-shot eğitimden sonra çıkarımda ölçülüyor.</caption>
+            <thead><tr><th>Koşul</th><th class="num">Macro AUC</th></tr></thead>
+            <tbody>
+              <tr><td>q4 ideal (analitik)</td><td class="num">0.8925 ± 0.0020</td></tr>
+              <tr><td>q4 depolarizing p = 0.02</td><td class="num">0.8906 ± 0.0020</td></tr>
+              <tr><td>q6 ideal (analitik)</td><td class="num">0.9043 ± 0.0009</td></tr>
+              <tr><td>q6, 1024 shot</td><td class="num">0.9039 ± 0.0006</td></tr>
+              <tr><td>q6, 4096 shot</td><td class="num">0.9042 ± 0.0008</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="note">
+          <b>Neden çıkarımda?</b> PennyLane'de parameter-shift, broadcast edilmiş tape'lerin gradyanını
+          desteklemiyor (<code>NotImplementedError</code>); shot'lı eğitim için batch'i tek tek dolaşmak
+          gerekirdi. Çıkarım ölçümü aynı zamanda donanım kullanım rejimine karşılık gelir.
+        </div>
+        <figure>
+          <img src="figures/fig_quantum_noise.png" alt="Depolarizing olasılığına ve shot sayısına göre AUC">
+          <figcaption>Solda eğitim sırasında gürültü, sağda çıkarımda shot sayısı. Her ikisinin de etkisi
+            0.002'nin altında.</figcaption>
+        </figure>
+
+        <h3>6.10 · Ablasyon</h3>
+        <div class="tablewrap">
+          <table>
+            <caption>Encoder × lead-graph topolojisi, 3 seed.</caption>
+            <thead><tr><th>Varyant</th><th class="num">Kuantum</th><th class="num">Klasik</th></tr></thead>
+            <tbody>
+              <tr class="hi"><td>ResNet + anatomical</td><td class="num">0.8996</td><td class="num">0.9107</td></tr>
+              <tr><td>ResNet + graf yok</td><td class="num">0.9005</td><td class="num">0.9101</td></tr>
+              <tr><td>ResNet + tam graf</td><td class="num">0.8956</td><td class="num">0.9033</td></tr>
+              <tr><td>CNN + anatomical</td><td class="num">0.8996</td><td class="num">0.9080</td></tr>
+              <tr><td>SE-ResNet + anatomical</td><td class="num">0.9008</td><td class="num">0.9067</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <figure>
+          <img src="figures/fig_ablation.png" alt="Ablasyon varyantlarının AUC değerleri">
+          <figcaption>Anatomical graf ile grafsız havuzlama arasındaki fark ölçüm gürültüsünde; tam graf
+            belirgin biçimde zararlı.</figcaption>
+        </figure>
+      </section>
+
+      <section id="s7">
+        <div class="sec-head"><span class="sec-num">07</span><h2>İstatistik</h2></div>
+        <ul>
+          <li><b>Seed düzeyi:</b> Wilcoxon signed-rank, 5 seed. Uyarı: n = 5'te ulaşılabilir en küçük
+            iki-yönlü p 0.031; gözlenen 0.0625. Test güçsüz, tek başına dayanak yapılmadı.</li>
+          <li><b>Kayıt düzeyi (asıl test):</b> aynı 2.158 test kaydı üzerinde 2.000 yeniden örneklemeli
+            paired bootstrap; ΔAUC ve %95 persentil CI.</li>
+          <li><b>Çokluk:</b> planlanmış karşılaştırmalar için Holm–Bonferroni protokolü kayıtlı.</li>
+          <li><b>Tekrarlanabilirlik:</b> tüm sayılar <code>statistics.json</code>'dan üretiliyor; elle
+            girilmiş tek bir değer yok.</li>
+        </ul>
+      </section>
+
+      <section id="s8">
+        <div class="sec-head"><span class="sec-num">08</span><h2>Mekanizma: neden kuantum geride?</h2></div>
+        <p>
+          52 (qubit, derinlik, topoloji) konfigürasyonunda başlangıç gradyanları ölçüldü. Gradyan
+          varyansı 4 → 12 qubit arasında <b>4–6 mertebe</b> düşüyor; derinlikle hızlanıyor;
+          <code>all_to_all</code> sabit derinlikte en hızlı bozulan topoloji. En düşük değer
+          <code>ring | q12 | d6</code>: log10 var = −10.12.
+        </p>
+        <figure>
+          <img src="figures/fig_barren_plateau.png" alt="Qubit ve derinliğe göre başlangıç gradyan varyansı">
+          <figcaption>Barren plateau: üç topolojide de gradyan varyansı qubit sayısıyla düşüyor.</figcaption>
+        </figure>
+        <p>
+          Bu, 12 qubit civarında eğitimin zaten zor olduğunu ve scaling eğrisindeki doygunluğu açıklar.
+          Backend ölçümü de aynı resmi tamamlıyor: bu devre boyutlarında CPU <code>default.qubit</code>
+          GPU'dan hızlı (12 qubit'te 176 ms vs 204–330 ms), klasik encoder'da ise GPU 13–20× önde
+          (992 vs 49 örnek/s). Backend uyumu adjoint vs backprop: max |Δ| = 2.7 × 10⁻⁸.
+        </p>
+      </section>
+
+      <section id="s9">
+        <div class="sec-head"><span class="sec-num">09</span><h2>Sınırlar</h2></div>
+        <ul>
+          <li><b>Simülatör, donanım değil.</b> Depolarizing ve shot taraması bunun bir kısmını kapatıyor,
+            tamamını değil.</li>
+          <li><b>Tek merkez, tek veri kümesi.</b> Farklı cihaz ve popülasyonlarda davranış bilinmiyor.</li>
+          <li><b>Etiket gürültüsü ve tavan etkisi.</b> ~0.93 AUC civarı pratik tavan, readout farklarını
+            küçük gösteriyor olabilir.</li>
+          <li><b>Seed sayısı değişken.</b> Ana karşılaştırmalar 5, scaling/ablasyon 2–3 seed.</li>
+          <li><b>Bütçe kesintileri.</b> Scaling koşuları 4 saatlik bütçe nedeniyle birden fazla işe
+            bölündü; eksik noktalar tablolarda işaretli.</li>
+          <li><b>Tek-lead anomalisi</b> n = 3 ve ~0.004 farkla sınırda; bağımsız tekrar gerekir.</li>
+          <li><b>Joint farkının nedeni</b> (mimari vs optimizasyon) nedensel olarak ayrıştırılmadı;
+            eğitim boyunca gradyan normu izlenmedi.</li>
+        </ul>
+      </section>
+
+      <section id="s10">
+        <div class="sec-head"><span class="sec-num">10</span><h2>Yeniden üretim</h2></div>
+        <pre><code># kod paketini özel veri kümesi olarak yayınla
+python tools/kaggle.py code
+
+# aşamalar (iş yüküne göre GPU/CPU)
+python tools/kaggle.py push 01                       # veri doğrulama
+python tools/kaggle.py push 03 --gpu                 # klasik baz çizgiler
+python tools/kaggle.py push 06 --dataset alphanzcan/lahqnn-artifacts
+python tools/kaggle.py push 06b --gpu
+python tools/kaggle.py push 07 --dataset alphanzcan/lahqnn-artifacts
+
+# çıktıları topla, analiz et
+python tools/kaggle.py output 06
+python tools/kaggle.py promote 06 --files backbone.pt frozen_features.npz
+python tools/merge_runs.py
+LAHQNN_ART=artifacts/merged LAHQNN_OUT=reports/latest \
+    python notebooks/13_statistical_analysis.py
+LAHQNN_ART=artifacts/merged LAHQNN_OUT=reports/latest \
+    python notebooks/14_publication_figures.py
+python tools/manuscript.py
+python tools/report.py</code></pre>
+        <p>Testler: <code>python -m unittest tests.test_core tests.test_stages</code> → 31 test,
+          1 skip. Skip, lightning wheel'i yoksa backend-uyum testinin sahte geçmemesi içindir.</p>
+      </section>
+
+      <section id="s11">
+        <div class="sec-head"><span class="sec-num">11</span><h2>Altyapı notları</h2></div>
+        <p>Bunlar saatler kaybettirdi ve kodda kalıcı olarak çözüldü:</p>
+        <ul>
+          <li>Kaggle input'u iki düzende bağlanıyor: <code>/kaggle/input/&lt;slug&gt;</code> veya
+            <code>/kaggle/input/datasets/&lt;owner&gt;/&lt;slug&gt;</code>. Çözücü ikisini de tarıyor.</li>
+          <li>Eşzamanlı GPU oturumu 2; kuyruktaki de sayılıyor. Yeni sürüm push etmek "hayalet" oturum
+            bırakıp slotu kilitliyor — <code>kaggle kernels delete</code> ile temizleniyor.</li>
+          <li>Dataset sürümleri asenkron işleniyor; upload'dan hemen sonra açılan kernel önceki sürümü
+            bağlıyor. <code>wait_dataset_ready</code> şart.</li>
+          <li>PennyLane tembel import edilmeli: bağımlılık kurulumu modül import'undan sonra olduğu için
+            module-level import tüm koşuyu <code>HAS_PENNYLANE = False</code> ile bırakıyordu.</li>
+          <li>Dataset başlığı global olarak tekil; çoklu hesapta owner adı başlığa eklenmeli.</li>
+          <li>Waveform cache <code>/kaggle/working</code> dışında tutulmalı, yoksa her kernel çıktısı
+            500 MB şişiyor.</li>
+        </ul>
+      </section>
+
+      <section id="s12">
+        <div class="sec-head"><span class="sec-num">12</span><h2>Sonraki adımlar</h2></div>
+        <ol>
+          <li>Joint eğitimde devre gradyan normunu epoch boyunca izle — "mimari mi optimizasyon mu"
+            sorusunu kapatır.</li>
+          <li>Tek-lead anomalisini 10 seed ile tekrar et; gerçekse klinik olarak en ilginç bulgu bu.</li>
+          <li>Aynı frozen feature cache ile fiziksel donanımda readout çalıştır.</li>
+          <li>Görevi zorlaştır: 20+ diagnostik ifade, multi-label — tavan etkisi kalksın.</li>
+          <li>Anatomik önsel işe yaramadığına göre learnable / adaptive graf dene.</li>
+          <li>Etiket gürültüsü için soft target veya label smoothing.</li>
+        </ol>
+      </section>
+
+      <footer>
+        Kaynak: <code>~/Documents/hqnn</code> · commit <code>d67f67e</code> · üretim
+        <code>tools/report.py</code> ve <code>tools/manuscript.py</code> üzerinden artefaktlardan.
+        Uzun sürüm: <code>docs/TECHNICAL_REPORT.md</code>.
+      </footer>
+    </main>
+  </div>
+</div>
