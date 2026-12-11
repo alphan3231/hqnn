@@ -103,6 +103,29 @@ def main():
             continue
         lines += [f"## {title}", ""]
         src = d.get("results", d.get("variants", d))
+        if name == "data_efficiency.json":
+            lines += ["| fraction | n_train | quantum | classical |", "|---|---|---|---|"]
+            for frac, v in sorted(src.items(), key=lambda kv: float(kv[0])):
+                q = next((auc(x) for k, x in v["heads"].items() if k.startswith("quantum")),
+                         (None, None, 0))
+                c = next((auc(x) for k, x in v["heads"].items() if k.startswith("classical")),
+                         (None, None, 0))
+                lines.append(f"| {frac} | {v['n_train']} | {q[0]:.4f} | {c[0]:.4f} |")
+            lines.append("")
+            continue
+        if name == "quantum_noise.json":
+            dep = src.get("depolarising", {})
+            lines += ["| condition | macro AUC | seeds |", "|---|---|---|"]
+            for k, v in sorted(dep.items()):
+                m = auc(v)
+                lines.append(f"| trained under {k} | {m[0]:.4f} ± {m[1]:.4f} | {m[2]} |")
+            fs = src.get("finite_shots", {})
+            for k, v in sorted(fs.items()):
+                m = auc(v)
+                lines.append(f"| inference {k} | {m[0]:.4f} ± {m[1]:.4f} | {m[2]} |")
+            lines.append("")
+            continue
+        lines += ["| condition | quantum | classical |", "|---|---|---|"]
         for key, v in src.items():
             heads = v.get("heads") if isinstance(v, dict) else None
             if not heads:
@@ -111,7 +134,7 @@ def main():
             for head in ("quantum", "classical"):
                 m = next((auc(x) for k, x in heads.items() if k.startswith(head)), (None, None, 0))
                 cells.append(f"{m[0]:.4f}" if m[0] else "—")
-            lines.append(f"| {key} | quantum {cells[0]} | classical {cells[1]} |")
+            lines.append(f"| {key} | {cells[0]} | {cells[1]} |")
         lines.append("")
 
     if stats.get("paired_record_bootstrap"):
