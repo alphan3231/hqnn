@@ -92,10 +92,19 @@ class LeadQuantumLayer(nn.Module):
         return self.rzz
 
     def forward(self, angles):  # (B, 12) angles in radians
-        out = self._qnode(angles, self.rot, self._rzz_vector())
+        # default.qubit and lightning.qubit are CPU simulators: a CUDA angle
+        # tensor reaching them raises a device mismatch. The .cpu() copies are
+        # differentiable, so gradients still reach the parameters on whatever
+        # device the model lives on.
+        device = angles.device
+        if self.backend == "lightning.gpu":
+            a, rot, rzz = angles, self.rot, self._rzz_vector()
+        else:
+            a, rot, rzz = angles.cpu(), self.rot.cpu(), self._rzz_vector().cpu()
+        out = self._qnode(a, rot, rzz)
         if isinstance(out, (list, tuple)):
             out = torch.stack(out, dim=-1)
-        return out.to(device=angles.device, dtype=angles.dtype)
+        return out.to(device=device, dtype=angles.dtype)
 
     # ------------------------------------------------------------------ audits
     def entangling_gradient_norm(self, angles: torch.Tensor) -> float:

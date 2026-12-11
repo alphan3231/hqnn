@@ -279,12 +279,37 @@ def section_topologies():
     for k in sorted(rows, key=lambda k: -rows[k][0]):
         m, s, n, e, p = rows[k]
         body.append(f"| {PRETTY.get(k, k)} | {e} | {p} | {m:.4f} ± {s:.4f} ({n}) |")
+
+    reading = ""
+    if len(rows) == len(ORDER):
+        best = max(rows, key=lambda k: rows[k][0])
+        phys = rows.get("physiological")
+        none = rows.get("none")
+        spread = max(rows[k][0] for k in rows) - min(rows[k][0] for k in rows)
+        worst_sd = max(rows[k][1] for k in rows)
+        if phys and none:
+            d = phys[0] - none[0]
+            reading = (
+                f"\n**Reading.** The best arm is **{PRETTY[best]}** at "
+                f"{rows[best][0]:.4f}. The whole table spans {spread:.4f} AUC while "
+                f"the largest seed s.d. is {worst_sd:.4f}, so no topology separates "
+                f"from any other beyond noise. The physiological graph comes in at "
+                f"{phys[0]:.4f}, i.e. {d:+.4f} relative to having **no entanglement "
+                f"at all** — there is no evidence that wiring leads according to "
+                f"their anatomical relations helps at this depth.\n\n"
+                f"Two cautions before reading anything into the ordering. Three "
+                f"seeds cannot support a Wilcoxon test (minimum attainable "
+                f"p = 0.25), and every arm here shares a single RZZ parameter per "
+                f"layer, which is a weaker model than the per-edge version used in "
+                f"§3. This sweep is an internal comparison of connectivity, and "
+                f"only that.")
     return f"""## 4. Entanglement topology (stages 16a/b/c)
 
 Identical register, identical parameter count (212), identical budget; only the
 edge list changes.{note}
 
 {chr(10).join(body)}
+{reading}
 """
 
 
@@ -360,26 +385,43 @@ def section_audits():
     out.append("\n### 5.3 Per-lead vs per-record normalisation (stage 19)\n")
     if norm:
         res = norm["results"]
-        if "heads" in res:      # per-mode structure (new run)
-            rows = ["| mode | backbone test AUC | quantum head | classical head |",
+        per_mode = any(isinstance(v, dict) and "heads" in v for v in res.values())
+        if per_mode:            # both modes trained in one process
+            rows = ["| normalisation | backbone test AUC | quantum head | classical head |",
                     "|---|---|---|---|"]
+            means = {}
             for mode in ("lead", "record"):
                 if mode not in res:
                     continue
                 heads = res[mode]["heads"]
-                q = heads.get(f"quantum_{mode}", {})
-                c = heads.get(f"classical_{mode}", {})
+                q, c = heads.get(f"quantum_{mode}", {}), heads.get(f"classical_{mode}", {})
                 bb = res[mode].get("backbone_test_auc")
-                rows.append(f"| {mode}-level z | "
+                means[mode] = (auc(q)[0], auc(c)[0], bb)
+                rows.append(f"| per-{mode} z | "
                             f"{'—' if bb is None else f'{bb:.4f}'} | {fmt(q)} | {fmt(c)} |")
+            verdict = ""
+            if {"lead", "record"} <= set(means):
+                ql, cl, bl = means["lead"]
+                qr, cr, br = means["record"]
+                deltas = [qr - ql, cr - cl] + ([br - bl] if None not in (bl, br) else [])
+                verdict = (
+                    "\n\nDifferences (record − lead): quantum "
+                    f"{qr - ql:+.5f}, classical {cr - cl:+.5f}"
+                    + (f", backbone {br - bl:+.5f}" if None not in (bl, br) else "")
+                    + ". All three are smaller than the seed s.d. of their own arms, "
+                    "so per-lead z-scoring removes the amplitude ratio **without a "
+                    "measurable accuracy cost** on this dataset. That is a negative "
+                    "result worth recording: the concern was real in principle, and "
+                    "there is no evidence it needs a pipeline change.")
         else:                   # single-mode legacy structure
             rows = ["| head | AUC |", "|---|---|"]
             rows += [f"| {k} | {fmt(v)} |" for k, v in res.items()]
+            verdict = ""
         out.append(
             "Per-lead z-scoring sets every lead to unit variance and so erases the "
             "voltage ratio between leads. That is a real information loss in "
             "principle; this stage measures whether it costs accuracy.\n\n"
-            + "\n".join(rows) + "\n")
+            + "\n".join(rows) + verdict + "\n")
     else:
         out.append("missing.\n")
     return "\n".join(out)

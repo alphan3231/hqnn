@@ -10,6 +10,7 @@ level of supervision.
 Three arms share the encoder, the split, the schedule and the seed list; only the
 interaction structure inside the head differs.
 """
+import json
 import sys
 import time
 import traceback
@@ -42,7 +43,8 @@ def _code_root() -> str:
 sys.path.insert(0, _code_root())
 from lahqnn.config import environment  # noqa: E402
 from lahqnn.encoders import build_encoder  # noqa: E402
-from lahqnn.harness import ensure_deps, prepare, split_indices, take, write_json  # noqa: E402
+from lahqnn.harness import (artifacts_root, ensure_deps, prepare, split_indices,  # noqa: E402
+                            take, write_json)
 from lahqnn.metrics import aggregate_seeds  # noqa: E402
 from lahqnn.models_v2 import (LAHQNNv2, best_hidden_for, build_v2_head,  # noqa: E402
                               count_params)
@@ -97,9 +99,25 @@ def main():
              ECGDataset(take(X, idx["val"]), y[idx["val"]]),
              ECGDataset(take(X, idx["test"]), y[idx["test"]]))
 
-    t0 = time.time()
+    # Resume: arms already reported by an earlier run of this stage are kept,
+    # so a failure in one arm (e.g. the quantum one) does not force the cheap
+    # arms to be retrained.
     results, pending, params = {}, [], {}
+    prev_path = artifacts_root() / "v2_joint.json"
+    if prev_path.exists():
+        prev = json.loads(prev_path.read_text())
+        for kind, entry in prev.get("results", {}).items():
+            if kind in CONFIG["kinds"] and entry.get("macro_auc_test"):
+                results[kind] = entry
+                params[kind] = prev.get("params", {}).get(kind, {})
+                print(f"{kind}: reused from the previous run", flush=True)
+        if prev.get("params"):
+            params = {**prev["params"], **params}
+
+    t0 = time.time()
     for kind in CONFIG["kinds"]:
+        if kind in results:
+            continue
         per_seed = []
         for seed in CONFIG["seeds"]:
             if (time.time() - t0) / 60 > CONFIG["time_budget_min"]:

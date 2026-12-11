@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 RUNS = ROOT / "artifacts" / "runs"
 MERGED = ROOT / "artifacts" / "merged"
 SKIP = {".log", ".npy", ".csv", ".pt"}
-DEEP_MERGE = {"scaling.json", "quantum_training.json"}
+DEEP_MERGE = {"scaling.json", "quantum_training.json", "v2_joint.json"}
 
 
 def deep_merge(a: dict, b: dict) -> dict:
