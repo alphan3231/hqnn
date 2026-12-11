@@ -123,10 +123,10 @@ def count_params(module: nn.Module) -> int:
 class LAHQNNv2(nn.Module):
     """Jointly trainable variant: shared lead encoder + v2 head."""
 
-    def __init__(self, encoder: nn.Module, d_in: int, **head_kw):
+    def __init__(self, encoder: nn.Module, d_in: int, kind: str = "quantum", **head_kw):
         super().__init__()
         self.lead_encoder = encoder
-        self.head = build_v2_head("quantum", d_in, head_kw)
+        self.head = build_v2_head(kind, d_in, head_kw)
 
     def tokens(self, x):  # (B,12,1000) -> (B,12,d)
         return self.lead_encoder(x)
