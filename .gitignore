@@ -6,3 +6,4 @@ artifacts/runs/
 artifacts/logs/
 manuscript/generated/*.tex
 .DS_Store
+artifacts/

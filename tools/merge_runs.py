@@ -45,7 +45,7 @@ def main():
                                           indent=2, default=str))
                 merged_json.add(f.name)
                 continue
-            if dst.exists() and dst.lstat().st_mtime >= f.stat().st_mtime:
+            if dst.exists() and dst.stat().st_mtime >= f.stat().st_mtime:
                 continue
             if dst.exists():
                 dst.unlink()

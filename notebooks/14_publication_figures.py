@@ -103,16 +103,19 @@ def fig_scaling(scaling):
                 and v["config"]["topo"] == "ring"), (None, None))
     if not pts:
         return
-    fig, ax = plt.subplots(figsize=(4.2, 2.7))
-    ax.barh(range(len(pts)), [p[1] for p in pts], xerr=[p[2] for p in pts],
-            color=COLORS["quantum"], capsize=2, label="quantum readout")
+    fig, ax = plt.subplots(figsize=(4.2, 2.6))
+    ys = list(range(len(pts)))
+    ax.errorbar([p[1] for p in pts], ys, xerr=[p[2] for p in pts], fmt="o",
+                ms=5, color=COLORS["quantum"], capsize=3, label="quantum readout")
     if ref[0] is not None:
         ax.axvline(ref[0], color="k", ls=":", lw=1, label="depth 2, ring (reference)")
-    ax.set_yticks(range(len(pts)), [p[0] for p in pts], fontsize=7)
+    ax.set_yticks(ys, [p[0] for p in pts], fontsize=7)
     ax.invert_yaxis()
-    ax.set_xlim(min(p[1] for p in pts) - 0.01, max(p[1] for p in pts) + 0.01)
+    lo = min(min(p[1] - p[2] for p in pts), ref[0] if ref[0] else 1e9)
+    hi = max(max(p[1] + p[2] for p in pts), ref[0] if ref[0] else -1e9)
+    ax.set_xlim(lo - 0.003, hi + 0.003)
     ax.set_xlabel("test macro AUC (6 qubits)")
-    ax.legend(fontsize=6, frameon=False, loc="lower right")
+    ax.legend(fontsize=6, frameon=False, loc="lower left")
     save(fig, "fig_depth_topology")
 
 
