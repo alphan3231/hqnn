@@ -79,22 +79,42 @@ seed** ve tek bir çalıştırma ile. Bu, karşılaştırmanın gürültü taban
 
 ---
 
-## 3. v2'de çözülen teknik tuzak
+## 3. v2'de çözülen teknik tuzak (ölçülmüş hâliyle)
 
-RZZ kapıları Z tabanında köşegendir. Düz `<Z>` ölçümüyle, RZZ parametreleri
-ölçüm olasılıklarını **değiştirmez** — yalnızca faz yazar — dolayısıyla bu
-parametreler sıfır gradyan alır ve "dolanıklık öğreniliyor" iddiası boş kalır.
+RZZ kapıları Z tabanında köşegendir; yalnızca faz yazar. Bu fazın `<Z>`
+ölçümüne yansıması için RZZ'den **sonra** köşegen olmayan bir kapı gerekir.
+Devrede bunu sağlayan iki şey var: sonraki katmanın `RY`'si ve ölçüm öncesi
+taban dönüşü.
 
-**Çözüm:** ölçümden önce sabit `RY(π/4)` taban dönüşü. Böylece biriken ZZ fazları
-`<Z>` beklentilerine yansır.
+Bunun sonucu şudur — ve ilk yazdığım "tüm RZZ gradyanları sıfırdır" ifadesi
+fazla geneldi, ölçüm düzeltti:
 
-**Doğrulama (testlerde):**
-- `entangling_gradient_norm > 1e-6` — RZZ gradyanı sıfırdan farklı.
-- `entanglement_sensitivity > 1e-3` — yalnızca RZZ parametreleri oynatıldığında
-  çıktı değişiyor.
-- Kenarsız devrede bu duyarlılık `< 1e-12` — yani etki gerçekten dolanıklıktan.
-- Sona erişim (finite difference) gradyanı analitik gradyanla eşleşiyor
-  (eps = 1e-2, tolerans 1e-3; 1e-6 adım simülatörün ~1e-7 hassasiyetiyle gürültü).
+- **depth = 1:** RZZ'den sonra hiçbir dönüş yok. Dönüşsüz okumada kenar
+  parametrelerinin gradyanı tam olarak `4e-16` — yani hiç öğrenilmiyor.
+- **depth ≥ 2:** ara katmanların RZZ'si bir sonraki katmanın `RY`'si tarafından
+  popülasyona çevrilir, o yüzden yaşar. Ama **son katmanın** RZZ'si her zaman
+  ölü: depth=2'de `2e-16`, depth=3'te `3e-16`.
+- **Sabit `RY(π/4)` dönüşüyle:** son katman dahil tüm katmanlar gradyan alır ve
+  gradyan katmanlar arasında dengelenir (physiological, depth 2: dönüşsüz
+  `[4.6e-2, 2e-16]`, dönüşlü `[4.8e-2, 2.0e-2]`).
+
+Yani taban dönüşü kozmetik değil: onsuz, derinlikten bağımsız olarak, devrenin
+son dolanıklık katmanı eğitilemez durumda kalır.
+
+**Stage 20'nin kaydettiği doğrulama** (`artifacts/runs/lahqnn-20/quantum_checks.json`):
+
+| Kontrol | Ölçüm |
+|---|---|
+| Analitik – sonlu fark gradyan hatası | `1.7e-5` (yedi topolojide aynı) |
+| `‖d<Z>/d rzz‖` (dönüşlü, physiological) | `9.1e-2` |
+| Son katman `‖d<Z>/d rzz‖` (dönüşsüz) | `≤ 3e-16` |
+| Kenarsız topoloji | tam `0` |
+| Lead-etki matrisi (edge ortalama) | ring `1.2e-1`, linear `1.8e-1`, physiological `9.7e-2`, full `2.1e-2` |
+
+Son satır dikkat çekici: tam bağlı devrede kenar duyarlılığı **en düşük**. 66
+RZZ fazı birbirini kısmen götürüyor; seyrek topolojiler bilgiyi lead'ler arasında
+daha güçlü yayıyor. Bu, "daha çok kenar daha iyi" varsayımının yanlış olduğunu
+ölçümle gösteriyor ve ampirik topoloji sonuçlarıyla (§6) tutarlı.
 
 ---
 

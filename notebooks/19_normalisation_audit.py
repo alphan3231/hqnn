@@ -43,7 +43,10 @@ from lahqnn.train import ECGDataset, seed_everything, train_model  # noqa: E402
 
 CONFIG = {
     "stage": "19_normalisation_audit",
-    "mode": "record",
+    # both modes in one run, so the pair is trained by the same code path with
+    # the same schedule; a cross-run comparison would confound the mode with
+    # whatever else changed in between
+    "modes": ["record", "lead"],
     "seeds": [0, 1, 2],
     "n_qubits": 6,
     "depth": 2,
@@ -65,15 +68,14 @@ def pooled_features(model, X, device, batch=256):
     return np.concatenate(outs)
 
 
-def main():
-    ensure_deps(("pennylane", "pennylane-lightning"))
-    device = "cuda" if torch.cuda.is_available() else "cpu"
-    X, y, meta = prepare(mode=CONFIG["mode"])
+def run_mode(mode, device):
+    X, y, meta = prepare(mode=mode)
     idx = split_indices(meta)
     ytr = y[idx["train"]]
     pos_weight = ((1 - ytr.mean(0)) / (ytr.mean(0) + 1e-6)).tolist()
 
-    feat_path = OUT / f"features_norm_{CONFIG['mode']}.npz"
+    feat_path = OUT / f"features_norm_{mode}.npz"
+    backbone_auc = None
     if feat_path.exists():
         h = np.load(feat_path)["h"]
     else:
@@ -90,8 +92,9 @@ def main():
         )
         h = pooled_features(model, X, device)
         np.savez_compressed(feat_path, h=h)
-        print(f"backbone trained with mode={CONFIG['mode']}, test AUC "
-              f"{out['test']['macro_auc']:.4f}", flush=True)
+        backbone_auc = float(out["test"]["macro_auc"])
+        print(f"backbone trained with mode={mode}, test AUC {backbone_auc:.4f}",
+              flush=True)
 
     d = h.shape[1]
     splits = {"train": (h[idx["train"]], ytr),
@@ -104,18 +107,31 @@ def main():
                                CONFIG["backend"])
         return ClassicalHead(d, 5, CONFIG["n_qubits"])
 
-    results = run_head_grid(
+    res = run_head_grid(
         make_head, splits, [{"kind": "quantum"}, {"kind": "classical"}],
         seeds=CONFIG["seeds"], epochs=CONFIG["head"]["epochs"],
         batch_size=CONFIG["head"]["batch_size"], lr=CONFIG["head"]["lr"],
         patience=CONFIG["head"]["patience"], class_weights=pos_weight,
-        device="cpu", out_dir=OUT, tag_fn=lambda c: f"{c['kind']}_{CONFIG['mode']}",
+        device="cpu", out_dir=OUT, tag_fn=lambda c: f"{c['kind']}_{mode}",
         time_budget_min=CONFIG["time_budget_min"],
     )
+    return {"backbone_test_auc": backbone_auc, "heads": res}
+
+
+def main():
+    ensure_deps(("pennylane", "pennylane-lightning"))
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+    results = {}
+    for mode in CONFIG["modes"]:
+        results[mode] = run_mode(mode, device)
+        write_json(OUT / "normalisation_audit.json", {
+            "config": CONFIG, "environment": environment(), "results": results,
+        })
 
     write_json(OUT / "normalisation_audit.json", {
         "config": CONFIG, "environment": environment(),
-        "protocol": "identical pipeline, record-level z instead of per-lead z",
+        "protocol": "identical pipeline and schedule; only the normalisation "
+                    "changes (per-lead z vs per-record z)",
         "results": results,
     })
 

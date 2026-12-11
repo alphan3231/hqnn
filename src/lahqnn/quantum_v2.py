@@ -29,7 +29,8 @@ from .topology import build as build_topology
 BASIS_ANGLE = math.pi / 4
 
 
-def _make_qnode(n_qubits, depth, edges, backend="default.qubit", shots=None):
+def _make_qnode(n_qubits, depth, edges, backend="default.qubit", shots=None,
+                basis_angle=BASIS_ANGLE):
     qml = get_qml()
     if qml is None:
         raise RuntimeError("pennylane is not installed")
@@ -50,7 +51,7 @@ def _make_qnode(n_qubits, depth, edges, backend="default.qubit", shots=None):
             for e, (i, j) in enumerate(edges):
                 qml.IsingZZ(rzz[layer, e], wires=[i, j])
         for wire in range(n):
-            qml.RY(BASIS_ANGLE, wires=wire)
+            qml.RY(basis_angle, wires=wire)
         return [qml.expval(qml.PauliZ(w)) for w in range(n)]
 
     return circuit
@@ -61,7 +62,7 @@ class LeadQuantumLayer(nn.Module):
 
     def __init__(self, depth=2, topology="physiological", share_edge_params=False,
                  backend="default.qubit", shots=None, n_qubits=len(LEADS), seed=None,
-                 edges=None):
+                 edges=None, basis_angle=BASIS_ANGLE):
         super().__init__()
         self.n_qubits = n_qubits
         self.depth = depth
@@ -82,7 +83,8 @@ class LeadQuantumLayer(nn.Module):
             with torch.no_grad():
                 self.rot.uniform_(-math.pi, math.pi, generator=gen)
                 self.rzz.uniform_(-math.pi, math.pi, generator=gen)
-        self._qnode = _make_qnode(n_qubits, depth, self.edges, backend, shots)
+        self._qnode = _make_qnode(n_qubits, depth, self.edges, backend, shots,
+                                  basis_angle)
 
     def _rzz_vector(self) -> torch.Tensor:
         if self.share_edge_params:

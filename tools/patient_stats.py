@@ -36,12 +36,26 @@ PAIRS = [
 
 
 def load_pred(stem: str):
-    for base in (MERGED, ROOT / "artifacts" / "runs"):
-        for f in base.rglob(f"pred_{stem}.npz") if base.name == "runs" else [base / f"pred_{stem}.npz"]:
-            if f.exists():
-                d = np.load(f)
-                return d["y"], d["prob"]
-    return None
+    """Seed-averaged probabilities for one configuration.
+
+    Predictions are written one file per seed; the headline number is the mean
+    of those runs, so the interval is computed on the same averaged prediction.
+    """
+    exact = MERGED / f"pred_{stem}.npz"
+    if exact.exists():
+        d = np.load(exact)
+        return d["y"], d["prob"]
+    files = sorted(MERGED.glob(f"pred_{stem}_s*.npz"))
+    if not files:
+        return None
+    ys, ps = [], []
+    for f in files:
+        d = np.load(f)
+        ys.append(d["y"])
+        ps.append(d["prob"])
+    if not all(np.array_equal(ys[0], y) for y in ys):
+        raise SystemExit(f"inconsistent targets across seeds for {stem}")
+    return ys[0], np.mean(ps, axis=0)
 
 
 def patients_for_test() -> np.ndarray | None:

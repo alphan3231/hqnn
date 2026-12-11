@@ -1,0 +1,156 @@
+{
+  "n_test_records": 2158,
+  "n_test_patients": 1877,
+  "comparisons": [
+    {
+      "comparison": "v1 frozen: quantum vs classical readout",
+      "a": "quantum_q6_d2_ring",
+      "b": "classical_q6",
+      "auc_a": 0.9080686886399562,
+      "auc_b": 0.9127935366461909,
+      "record_ci_a": [
+        0.899298560654984,
+        0.9165814837427663
+      ],
+      "patient_ci_a": [
+        0.8990765869777062,
+        0.9170384472613747
+      ],
+      "patient_ci_b": [
+        0.9045085876117288,
+        0.9209499768711286
+      ],
+      "delta_patient": -0.004724848006234739,
+      "delta_ci_patient": [
+        -0.0068393122994316515,
+        -0.0025193733409840224
+      ],
+      "p_two_sided_patient": 0.0
+    },
+    {
+      "comparison": "v1 joint: quantum vs classical",
+      "a": "joint_quantum_q6_d2_ring",
+      "b": "joint_classical_q6",
+      "auc_a": 0.8898438221774356,
+      "auc_b": 0.9112544817063819,
+      "record_ci_a": [
+        0.880446098165708,
+        0.8993613944472848
+      ],
+      "patient_ci_a": [
+        0.8791474282757742,
+        0.8997857850325534
+      ],
+      "patient_ci_b": [
+        0.9028144905488408,
+        0.9194670252169687
+      ],
+      "delta_patient": -0.021410659528946274,
+      "delta_ci_patient": [
+        -0.026147277193965146,
+        -0.017096595882369444
+      ],
+      "p_two_sided_patient": 0.0
+    },
+    {
+      "comparison": "v1 missing leads: single lead",
+      "a": "quantum_one_lead",
+      "b": "classical_one_lead",
+      "auc_a": 0.8191349909143708,
+      "auc_b": 0.8155205846491895,
+      "record_ci_a": [
+        0.8073560781195873,
+        0.8311880113648419
+      ],
+      "patient_ci_a": [
+        0.8066408200612939,
+        0.8313351169864941
+      ],
+      "patient_ci_b": [
+        0.8025625031443855,
+        0.8277591087034866
+      ],
+      "delta_patient": 0.0036144062651812803,
+      "delta_ci_patient": [
+        0.0015964097020653462,
+        0.005637602522496248
+      ],
+      "p_two_sided_patient": 0.0
+    },
+    {
+      "comparison": "v1 missing leads: all twelve",
+      "a": "quantum_all",
+      "b": "classical_all",
+      "auc_a": 0.9076602353434632,
+      "auc_b": 0.912686218799543,
+      "record_ci_a": [
+        0.8988669240231375,
+        0.9161730046065778
+      ],
+      "patient_ci_a": [
+        0.8987102709164357,
+        0.9166036078042873
+      ],
+      "patient_ci_b": [
+        0.9042743160537268,
+        0.9209304182469101
+      ],
+      "delta_patient": -0.005025983456079852,
+      "delta_ci_patient": [
+        -0.00716303723864696,
+        -0.002794665624173601
+      ],
+      "p_two_sided_patient": 0.0
+    },
+    {
+      "comparison": "v2: quantum vs relational control",
+      "a": "quantum",
+      "b": "classical_relational",
+      "auc_a": 0.8628432742436367,
+      "auc_b": 0.8700766259858123,
+      "record_ci_a": [
+        0.8532490299262994,
+        0.8724580931195137
+      ],
+      "patient_ci_a": [
+        0.8519814464652223,
+        0.8730162081304147
+      ],
+      "patient_ci_b": [
+        0.8596338965455937,
+        0.8798676157702265
+      ],
+      "delta_patient": -0.007233351742175542,
+      "delta_ci_patient": [
+        -0.013262237193222653,
+        -0.0012617317806661707
+      ],
+      "p_two_sided_patient": 0.014
+    },
+    {
+      "comparison": "v2: quantum vs flat control",
+      "a": "quantum",
+      "b": "classical_flat",
+      "auc_a": 0.8628432742436367,
+      "auc_b": 0.8661475290396314,
+      "record_ci_a": [
+        0.8532490299262994,
+        0.8724580931195137
+      ],
+      "patient_ci_a": [
+        0.8519814464652223,
+        0.8730162081304147
+      ],
+      "patient_ci_b": [
+        0.8553559535285388,
+        0.8760930789077173
+      ],
+      "delta_patient": -0.003304254795994721,
+      "delta_ci_patient": [
+        -0.00909550813385437,
+        0.0027779242446519634
+      ],
+      "p_two_sided_patient": 0.288
+    }
+  ]
+}

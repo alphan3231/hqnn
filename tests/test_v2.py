@@ -91,6 +91,28 @@ class TestLeadEncoding(unittest.TestCase):
         self.assertGreater(self.layer.entangling_gradient_norm(angles), 1e-6)
         self.assertGreater(self.layer.entanglement_sensitivity(angles), 1e-3)
 
+    def test_unrotated_readout_leaves_the_final_entangling_layer_dead(self):
+        """RZZ is diagonal, so only a later non-diagonal gate can expose it.
+
+        At depth 1 nothing follows the entangling gates but the readout, so
+        without the basis rotation every edge parameter has exactly zero
+        gradient. The rotation is what makes the claim "entanglement is learned"
+        testable, and it is why stage 20 records the per-layer breakdown.
+        """
+        from lahqnn.quantum_v2 import LeadQuantumLayer
+
+        angles = torch.rand(3, 4, dtype=torch.float64) * np.pi
+        for depth in (1, 2):
+            plain = LeadQuantumLayer(depth=depth, edges=[(0, 1), (1, 2)], n_qubits=4,
+                                     backend="default.qubit", seed=0, basis_angle=0.0)
+            rotated = LeadQuantumLayer(depth=depth, edges=[(0, 1), (1, 2)], n_qubits=4,
+                                       backend="default.qubit", seed=0)
+            self.assertGreater(rotated.entangling_gradient_norm(angles), 1e-6)
+            a = angles.clone().requires_grad_(True)
+            g = torch.autograd.grad(plain(a).mean(), plain.rzz)[0]
+            # final layer frozen; the bound allows simulator round-off (~1e-9)
+            self.assertLess(float(g[-1].abs().max()), 1e-8)
+
     def test_without_edges_the_entangling_term_is_absent(self):
         from lahqnn.quantum_v2 import LeadQuantumLayer
 
