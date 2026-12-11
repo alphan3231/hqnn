@@ -64,9 +64,11 @@ Analytic gradients are backprop; the reference is a central finite difference at
 `none` topology where the gradient is exactly zero — so the check is sensitive in
 both directions.
 
-The last column is the quantity worth noticing: **fully connected has the
-*weakest* edge influence per edge** (66 phases largely cancel), while linear and
-ring route influence most strongly. More entanglement is not better entanglement.
+The last column is the quantity worth noticing: **fully connected has the weakest
+edge influence**, both per edge (`2.1e-2` vs `9.7e-2` for physiological) and in
+total (Σ|J_offdiag| = 1.42 vs 2.54). Linear and ring — the *sparsest* graphs —
+route influence most strongly per edge. More entanglement is not better
+entanglement; at this depth the densely coupled register is the least sensitive.
 
 ## 3. Headline comparison (stage 15, 5 seeds)
 
@@ -101,6 +103,8 @@ reader who averages the seeds get?
 Here the relational control is ahead by 0.007 (p = 0.014), because its larger
 seed-to-seed variance (s.d. 0.0049 vs 0.0031) buys more from averaging.
 
+**Budget caveat.** All 15 of 15 runs used the full 12-epoch cap; the best validation epoch was 9–11. The schedule therefore binds for every arm and none of the heads is fully converged. Since the cap is identical across arms the comparison is fair, but the absolute levels are below what a longer schedule would reach.
+
 **What can be claimed.** Encoding one lead per qubit with physiological `RZZ`
 does not beat a classical relational model of the same features and the same
 edge list: it ties on per-seed accuracy and trails slightly as an ensemble. There
@@ -123,6 +127,10 @@ edge list changes.
 | random, edge-matched (21) | 21 | 212 | 0.8446 ± 0.0046 (3) |
 | fully connected (66) | 66 | 212 | 0.8445 ± 0.0016 (3) |
 | degree-preserving random (21) | 21 | 212 | 0.8411 ± 0.0068 (3) |
+
+## 4b. End-to-end (joint) training
+
+`v2_joint.json` is missing — stage 22 has not reported yet.
 
 ## 5. The three protocol audits
 

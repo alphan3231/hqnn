@@ -111,10 +111,12 @@ son dolanıklık katmanı eğitilemez durumda kalır.
 | Kenarsız topoloji | tam `0` |
 | Lead-etki matrisi (edge ortalama) | ring `1.2e-1`, linear `1.8e-1`, physiological `9.7e-2`, full `2.1e-2` |
 
-Son satır dikkat çekici: tam bağlı devrede kenar duyarlılığı **en düşük**. 66
-RZZ fazı birbirini kısmen götürüyor; seyrek topolojiler bilgiyi lead'ler arasında
-daha güçlü yayıyor. Bu, "daha çok kenar daha iyi" varsayımının yanlış olduğunu
-ölçümle gösteriyor ve ampirik topoloji sonuçlarıyla (§6) tutarlı.
+Son satır dikkat çekici: tam bağlı devrede kenar duyarlılığı **en düşük** — hem
+kenar başına (`2.1e-2`'ye karşı fizyolojikte `9.7e-2`) hem toplamda
+(Σ|J_offdiag| = 1.42'e karşı 2.54). Seyrek grafikler (linear, ring) etkiyi daha
+güçlü yayıyor. "Daha çok kenar daha iyi" varsayımı bu devrede ölçümle
+çürütülüyor; mekanizmayı bu aşamada iddia etmiyorum, yalnızca ölçülen sıralamayı
+kaydediyorum.
 
 ---
 

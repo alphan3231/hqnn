@@ -141,9 +141,11 @@ Analytic gradients are backprop; the reference is a central finite difference at
 `none` topology where the gradient is exactly zero — so the check is sensitive in
 both directions.
 
-The last column is the quantity worth noticing: **fully connected has the
-*weakest* edge influence per edge** (66 phases largely cancel), while linear and
-ring route influence most strongly. More entanglement is not better entanglement.
+The last column is the quantity worth noticing: **fully connected has the weakest
+edge influence**, both per edge (`2.1e-2` vs `9.7e-2` for physiological) and in
+total (Σ|J_offdiag| = 1.42 vs 2.54). Linear and ring — the *sparsest* graphs —
+route influence most strongly per edge. More entanglement is not better
+entanglement; at this depth the densely coupled register is the least sensitive.
 """
 
 
@@ -199,6 +201,23 @@ def section_headline():
                              "|---|---|---|---|---|"] + seed_rows)
                   if seed_rows else "")
 
+    # Was the schedule binding? Read it off the saved histories rather than
+    # asserting it.
+    hist = [h for v in r.values() for run in v.get("runs", [])
+            for h in [run.get("history") or []] if h]
+    budget_note = "no training histories were saved for this run."
+    if hist:
+        cap = main["config"]["head"]["epochs"]
+        best = [max(h, key=lambda e: e["macro_auc"])["epoch"] for h in hist]
+        reached = sum(1 for h in hist if len(h) >= cap)
+        budget_note = (
+            f"All {reached} of {len(hist)} runs used the full {cap}-epoch cap; the "
+            f"best validation epoch was {min(best)}–{max(best)}. The schedule "
+            f"therefore binds for every arm and none of the heads is fully "
+            f"converged. Since the cap is identical across arms the comparison is "
+            f"fair, but the absolute levels are below what a longer schedule would "
+            f"reach.")
+
     return f"""## 3. Headline comparison (stage 15, 5 seeds)
 
 {chr(10).join(lines)}
@@ -223,6 +242,8 @@ reader who averages the seeds get?
 
 Here the relational control is ahead by 0.007 (p = 0.014), because its larger
 seed-to-seed variance (s.d. 0.0049 vs 0.0031) buys more from averaging.
+
+**Budget caveat.** {budget_note}
 
 **What can be claimed.** Encoding one lead per qubit with physiological `RZZ`
 does not beat a classical relational model of the same features and the same
@@ -264,6 +285,27 @@ Identical register, identical parameter count (212), identical budget; only the
 edge list changes.{note}
 
 {chr(10).join(body)}
+"""
+
+
+def section_joint():
+    d = load("v2_joint.json")
+    if not d:
+        return ("## 4b. End-to-end (joint) training\n\n`v2_joint.json` is missing — "
+                "stage 22 has not reported yet.\n")
+    rows = ["| arm | head params | test macro AUC |", "|---|---|---|"]
+    for k, v in d["results"].items():
+        p = d.get("params", {}).get(k, {}).get("head_params")
+        rows.append(f"| {k.replace('_', ' ')} | {p} | {fmt(v)} |")
+    return f"""## 4b. End-to-end training (stage 22)
+
+Frozen-backbone results cap the heads: the v1 tokens were produced by a backbone
+trained for v1's pooled attention head. Here encoder and head are trained
+together, matching the supervision level of the v1 joint experiment.
+
+{chr(10).join(rows)}
+
+Wall clock {d.get('wall_clock_min')} min; pending seeds: {d.get('pending') or 'none'}.
 """
 
 
@@ -377,6 +419,7 @@ def main():
         section_circuit(),
         section_headline(),
         section_topologies(),
+        section_joint(),
         section_audits(),
         section_patient(),
     ]
