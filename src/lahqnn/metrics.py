@@ -45,6 +45,61 @@ def bootstrap_ci(y_true, y_prob, metric="macro_auc", n_boot=1000, alpha=0.05, se
     return float(np.quantile(vals, alpha / 2)), float(np.quantile(vals, 1 - alpha / 2))
 
 
+def patient_bootstrap_ci(y_true, y_prob, patients, metric="macro_auc", n_boot=2000,
+                         alpha=0.05, seed=0):
+    """Cluster bootstrap over patients.
+
+    Records from one patient share acquisition conditions and are correlated;
+    resampling records treats them as independent and understates the interval.
+    Here whole patients are resampled with replacement.
+    """
+    y_true = np.asarray(y_true)
+    y_prob = np.asarray(y_prob)
+    patients = np.asarray(patients)
+    uniq = np.unique(patients)
+    by_patient = {p: np.where(patients == p)[0] for p in uniq}
+    rng = np.random.default_rng(seed)
+    base = evaluate(y_true, y_prob)[metric]
+    vals = []
+    for _ in range(n_boot):
+        draw = rng.choice(uniq, size=len(uniq), replace=True)
+        idx = np.concatenate([by_patient[p] for p in draw])
+        if y_true[idx].sum(axis=0).min() == 0:
+            continue
+        m = evaluate(y_true[idx], y_prob[idx])[metric]
+        if not np.isnan(m):
+            vals.append(m)
+    vals = np.asarray(vals)
+    return {"point": float(base),
+            "ci": [float(np.quantile(vals, alpha / 2)), float(np.quantile(vals, 1 - alpha / 2))],
+            "n_patients": int(len(uniq)), "n_boot": int(len(vals))}
+
+
+def paired_patient_bootstrap(a, b, patients, n_boot=2000, alpha=0.05, seed=0):
+    """Paired ΔAUC with patients (not records) as the resampling unit."""
+    ya, pa = a
+    yb, pb = b
+    patients = np.asarray(patients)
+    uniq = np.unique(patients)
+    by_patient = {p: np.where(patients == p)[0] for p in uniq}
+    rng = np.random.default_rng(seed)
+    base = evaluate(ya, pa)["macro_auc"] - evaluate(yb, pb)["macro_auc"]
+    diffs = []
+    for _ in range(n_boot):
+        draw = rng.choice(uniq, size=len(uniq), replace=True)
+        idx = np.concatenate([by_patient[p] for p in draw])
+        if ya[idx].sum(axis=0).min() == 0:
+            continue
+        d = evaluate(ya[idx], pa[idx])["macro_auc"] - evaluate(yb[idx], pb[idx])["macro_auc"]
+        if not np.isnan(d):
+            diffs.append(d)
+    diffs = np.asarray(diffs)
+    return {"delta": float(base),
+            "ci": [float(np.quantile(diffs, alpha / 2)), float(np.quantile(diffs, 1 - alpha / 2))],
+            "p_two_sided": float(2 * min((diffs <= 0).mean(), (diffs >= 0).mean())),
+            "n_patients": int(len(uniq))}
+
+
 def aggregate_seeds(results: list[dict]) -> dict:
     """mean +/- std across independent seeds for each scalar metric."""
     keys = [k for k, v in results[0].items() if isinstance(v, float)]

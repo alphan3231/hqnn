@@ -93,21 +93,25 @@ def data_root() -> Path:
     )
 
 
-def _read_clean(path: str) -> np.ndarray:
+def _read_clean(args) -> np.ndarray:
     import wfdb  # requires ensure_deps("wfdb") in the parent process
 
+    path, mode = args
     sig, _ = wfdb.rdsamp(path)
-    return clean(np.asarray(sig, dtype=np.float32).T).astype(np.float16)
+    return clean(np.asarray(sig, dtype=np.float32).T, mode=mode).astype(np.float16)
 
 
-def prepare(workers: int | None = None, limit: int | None = None, verbose=True):
+def prepare(workers: int | None = None, limit: int | None = None, verbose=True,
+            mode: str = "lead"):
     """Return (X float16 memmap, y, meta index, split labels). Cached per session."""
     ensure_deps(("wfdb",))
     CACHE.mkdir(parents=True, exist_ok=True)
-    x_path, idx_path = CACHE / "X.npy", CACHE / "index.csv"
+    tag = "" if mode == "lead" else f"_{mode}"
+    x_path, idx_path = CACHE / f"X{tag}.npy", CACHE / f"index{tag}.csv"
     root = data_root()
     if limit:
-        x_path, idx_path = CACHE / f"X_{limit}.npy", CACHE / f"index_{limit}.csv"
+        x_path = CACHE / f"X{tag}_{limit}.npy"
+        idx_path = CACHE / f"index{tag}_{limit}.csv"
     if x_path.exists() and idx_path.exists():
         if verbose:
             print(f"cache hit: {x_path}", flush=True)
@@ -136,7 +140,8 @@ def prepare(workers: int | None = None, limit: int | None = None, verbose=True):
     workers = workers or min(8, os.cpu_count() or 4)
     t0 = time.time()
     with ProcessPoolExecutor(max_workers=workers) as ex:
-        for i, row in enumerate(ex.map(_read_clean, paths, chunksize=64)):
+        jobs = [(p, mode) for p in paths]
+        for i, row in enumerate(ex.map(_read_clean, jobs, chunksize=64)):
             X[i] = row
             if verbose and i % 2000 == 0 and i:
                 print(f"  {i}/{n} ({time.time()-t0:.0f}s)", flush=True)

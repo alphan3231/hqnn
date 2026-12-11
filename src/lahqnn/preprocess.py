@@ -33,15 +33,33 @@ def bandpass(x: np.ndarray) -> np.ndarray:
 
 
 def zscore(x: np.ndarray) -> np.ndarray:
+    """Per-lead standardisation (one mean/std per lead)."""
     mu = x.mean(axis=-1, keepdims=True)
     sd = x.std(axis=-1, keepdims=True) + 1e-8
     return ((x - mu) / sd).astype(np.float32)
 
 
-def clean(x: np.ndarray) -> np.ndarray:
-    """Bandpass + per-lead standardisation. NaN-free by construction."""
+def zscore_record(x: np.ndarray) -> np.ndarray:
+    """Per-record standardisation: keeps relative lead amplitudes.
+
+    Per-lead z-scoring erases the voltage ratio between leads, which is exactly
+    what limb-lead and precordial amplitude criteria rely on. This variant keeps
+    it, at the cost of leaving baseline scale in the signal.
+    """
+    mu = x.mean(axis=(-2, -1), keepdims=True)
+    sd = x.std(axis=(-2, -1), keepdims=True) + 1e-8
+    return ((x - mu) / sd).astype(np.float32)
+
+
+def clean(x: np.ndarray, mode: str = "lead") -> np.ndarray:
+    """Bandpass + standardisation. mode: 'lead' (default) or 'record'."""
     x = np.nan_to_num(x, nan=0.0, posinf=0.0, neginf=0.0)
-    return zscore(bandpass(x))
+    y = bandpass(x)
+    if mode == "record":
+        return zscore_record(y)
+    if mode != "lead":
+        raise ValueError(f"unknown normalisation mode {mode!r}")
+    return zscore(y)
 
 
 # ---------------------------------------------------------------- perturbations
