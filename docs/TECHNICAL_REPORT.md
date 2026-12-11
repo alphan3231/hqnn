@@ -1,7 +1,15 @@
 # LA-HQNN — Teknik Rapor
 
 **Lead-Aware Hybrid Quantum Neural Network for 12-Lead ECG Diagnosis**
-Tarih: 11 Aralık 2026 · Kod: `~/Documents/hqnn` · Commit: `d67f67e`
+Tarih: 11 Aralık 2026 · Kod: `~/Documents/hqnn` · Commit: `44766da`
+
+> **Bu rapor iki çalışmayı birlikte taşıyor.** §0–§13, havuzlanmış temsil
+> üzerinde genel bir VQC kullanan **v1** çalışmasıdır ve olduğu gibi korundu.
+> §0.5, el yazmasının gerçekten iddia ettiği **lead-koruyan** mimarinin (v2)
+> denetimini ve doğrulanmış sonuçlarını ekler. İki çalışmanın mutlak AUC
+> seviyeleri farklı feature protokollerinden geldiği için doğrudan
+> karşılaştırılamaz; karşılaştırma her çalışmanın **kendi kolları arasında**
+> yapılır.
 
 ---
 
@@ -21,6 +29,132 @@ Beş iddia, her biri ölçülmüş sayıyla:
 5. **Lead-graph dikkati yük taşımıyor.** Anatomik graph **0.9107** ≈ graph'sız **0.9101** > tam graph **0.9033**. Yükü taşıyan şey paylaşılan **per-lead encoder**'dır; lead'ler arası attention değil.
 
 Buna karşılık lead-aware backbone, tüm 12-kanal klasik baz çizgileri **marjinal** geçer: 0.9111–0.9119 vs en iyi klasik baz çizgi bi-GRU 0.9107 — eşleştirilmiş testte **anlamlı değil** (Δ = +0.0018, CI [−0.0036, +0.0074]).
+
+---
+
+## 0.5. v2 — lead-koruyan mimari ve zorunlu kıldığı denetim
+
+### 0.5.1 Neden ayrı bir çalışma
+
+v1'in kuantum kolu, on iki lead token'ını **havuzlayıp** 96 boyutlu tek vektöre
+indiriyor ve onu `n_qubits ≤ 12` genel bir VQC'ye veriyordu. El yazmasının
+merkezi iddiası ise farklı: lead kimliğinin devre **içinde** korunması ve
+fizyolojik ilişkilerin doğrudan dolanıklık kapılarıyla kurulması. v1 bu iddiayı
+test etmiyordu — test ettiği şey "havuzlanmış temsil üzerinde kuantum readout"tu.
+Bu yüzden v2 ayrı bir çalışma olarak kuruldu; v1 sonuçları silinmedi,
+değiştirilmedi.
+
+v2'de: lead başına bir qubit (her zaman 12), havuzlama yok, her lead bağımsız
+olarak tek açıya sıkıştırılıyor, kenarlara `RZZ`, ölçümden önce sabit
+`RY(π/4)` taban dönüşü. Üç kol aynı token'ları, aynı split'i, aynı bütçeyi ve
+aynı seed'leri paylaşıyor; yalnızca lead'lerin birbirleriyle nasıl konuştuğu
+değişiyor.
+
+### 0.5.2 Denetimde bulunan üç protokol kusuru
+
+| Kusur | Ne olmuştu | Düzeltme |
+|---|---|---|
+| Veri verimliliğinde encoder sızıntısı | Stage 08 encoder'ı **tüm** train fold'unda eğitip yalnızca readout'u alt kümelerde yeniden eğitiyordu; "%5 veri" koşusunda encoder verinin %100'ünü görmüştü | Stage 18 her kesir için ayrı encoder eğitiyor |
+| Lead başına z-skor | Lead'ler arası voltaj oranını siliyor | Stage 19 kayıt düzeyi z ile yeniden eğitiyor |
+| Yalnızca kayıt düzeyi bootstrap | Aynı hastanın kayıtları bağımsız değil; aralık daralıyor | Hasta küme bootstrap + eşleştirilmiş hasta bootstrap |
+
+Ayrıca v1'in "tek lead'de kuantum önde" iddiası 3 seed'e dayanıyordu; 10 seed ile
+yeniden ölçüldü.
+
+### 0.5.3 Devre doğrulaması (stage 20)
+
+RZZ Z tabanında köşegendir, dolayısıyla fazı `<Z>`'ye ancak sonradan gelen
+köşegen olmayan bir kapı ile yansır. Ölçüm:
+
+| kontrol | değer |
+|---|---|
+| analitik vs sonlu-fark gradyan hatası (7 topoloji) | `1.7e-5` |
+| son katman `max|∂⟨Z⟩/∂θ_RZZ|`, taban dönüşlü | `2.0e-2` |
+| son katman `max|∂⟨Z⟩/∂θ_RZZ|`, dönüşsüz | `≤ 3e-16` |
+| depth = 1, dönüşsüz | tüm kenar parametreleri `≈ 4e-16` |
+| kenarsız topoloji | tam `0` |
+
+İlk yazdığım "dönüşsüzken tüm RZZ gradyanları sıfırdır" ifadesi fazla geneldi:
+depth ≥ 2'de ara katmanlar bir sonraki katmanın `RY`'si sayesinde yaşıyor, ama
+**son katman her zaman ölü**. depth = 1'de ise hepsi ölü. Taban dönüşü bu yüzden
+kozmetik değil.
+
+Lead-etki matrisi `|∂⟨Z_i⟩/∂a_k|` (12×12) ölçümü bir başka sezgiyi çürütüyor:
+kenar başına etki **tam bağlı devrede en düşük** (`2.1e-2`), fizyolojikte
+`9.7e-2`, lineer'da `1.8e-1`; toplam etki de aynı sırayı veriyor
+(Σ|J_offdiag|: tam 1.42, fizyolojik 2.54). Daha çok kenar, daha işe yarar yapı
+demek değil.
+
+### 0.5.4 Sonuç: lead-koruma farkı kapatıyor, avantaj yaratmıyor
+
+Donmuş backbone token'ları üzerinde, 5 seed:
+
+| kol | test macro AUC |
+|---|---|
+| kuantum (12 qubit, fizyolojik RZZ) | **0.8524 ± 0.0031** |
+| klasik ilişkisel (aynı kenarlar, eşleştirilmiş parametre) | 0.8511 ± 0.0049 |
+| klasik, etkileşim terimleri kaldırılmış | 0.8481 ± 0.0029 |
+
+İki tahminci ters yönde ve ikisi de raporlanıyor:
+
+| tahminci | Δ (kuantum − ilişkisel) | p |
+|---|---|---|
+| seed-başına Wilcoxon (n=5) | +0.0012 | 0.44 |
+| 5-seed ensemble, hasta-bootstrap (1877 hasta) | −0.0072 [−0.0133, −0.0013] | 0.014 |
+
+v1'deki açık −0.0047 (hasta CI [−0.0068, −0.0025]) idi. Lead kimliği devreye
+taşınınca seed-başına fark **+0.0012**'ye iniyor: v1'in açığı havuzlamadan
+kaynaklanıyordu. Ama kuantum, aynı kenar listesine sahip klasik ilişkisel modeli
+de **geçmiyor**.
+
+### 0.5.5 Topoloji yük taşımıyor (7 topoloji, hepsi 212 parametre)
+
+| topoloji | AUC |
+|---|---|
+| entanglement yok | **0.8469 ± 0.0028** |
+| fizyolojik (21) | 0.8460 ± 0.0024 |
+| random, kenar-eşleşmiş (21) | 0.8446 ± 0.0046 |
+| tam bağlı (66) | 0.8445 ± 0.0016 |
+| ring (12) | 0.8424 ± 0.0040 |
+| derece-koruyan random (21) | 0.8411 ± 0.0068 |
+| lineer (11) | 0.8407 ± 0.0026 |
+
+Tablonun tamamı 0.0062 AUC, en büyük seed s.d. 0.0068 → hiçbir topoloji
+gürültüden ayrışmıyor; en iyi kol dolanıklığı hiç olmayan kol. Fizyolojik grafik,
+dolanıklığı tamamen kaldırmaya göre −0.0009. Üç seed Wilcoxon'un ulaşabileceği en
+küçük p 0.25 olduğu için burada test değil aralık raporlanıyor.
+
+### 0.5.6 Denetimlerin sonucu
+
+| denetim | sonuç |
+|---|---|
+| Tek-lead, 10 seed | kuantum 0.8128 ± 0.0014, klasik 0.8125 ± 0.0014, **Δ = +0.0003** → v1'in +0.0036'sı seed gürültüsüymüş |
+| Veri verimliliği, alt küme başına encoder | %5 → 0.7623, %25 → 0.8600, %100 → 0.9033 (kuantum); %5 → 0.7664, %25 → 0.8682, %100 → 0.9106 (klasik) |
+| Normalizasyon, aynı süreç | lead z 0.9033 ↔ record z 0.9033 (kuantum), 0.9111 ↔ 0.9113 (klasik), backbone 0.9090 ↔ 0.9102 → **ölçülebilir maliyet yok** |
+| Uçtan uca (joint) eğitim, 3 seed | kuantum 0.8319 ± 0.0019, ilişkisel 0.8280 ± 0.0111, etkileşimsiz 0.8327 ± 0.0056 → kollar arası açıklık 0.0048, iki kolun seed s.d.'sinden küçük → **ayrışma yok** |
+
+Normalizasyon sonucu kayda değer bir negatif sonuç: lead başına z gerçekten bilgi
+kaybı, ama bu veri kümesinde doğruluk maliyeti ölçülemiyor — pipeline'ı
+değiştirmek için ölçümden gelen bir gerekçe yok.
+
+Joint eğitim tüm kolları donmuş token seviyesinin altına indiriyor (0.83 vs
+0.85), klasik kollar dahil. Yani düşüş kuantuma özgü değil, tek-açı/lead
+darboğazına karşı joint programın yetersizliği. O deney "klasik kazanıyor"
+demiyor; "ayrışma yok" diyor.
+
+### 0.5.7 Ne iddia edilebilir, ne edilemez
+
+- **İddia edilebilir:** Lead kimliğini devreye taşımak, v1'in havuzlamadan
+  kaynaklanan açığını kapatır. Kuantum kol, aynı kenarlara ve eşleştirilmiş
+  parametre sayısına sahip klasik ilişkisel kolla seed-başına eşittir.
+- **İddia edilemez:** Lead-koruyan kuantum devrenin klasik ilişkisel modele
+  *üstünlüğü*. Ne donmuş token protokolünde ne joint protokolünde böyle bir
+  ayrışma var.
+- **İddia edilemez:** Fizyolojik topolojinin işe yaradığı. Sabit parametre
+  sayısında hiçbir kenar kümesi dolanıklığı tamamen kaldırmayı geçmiyor.
+
+Ayrıntılı tablolar ve üretim betikleri: `reports/latest/RESULTS_V2.md`,
+`docs/AUDIT_v1_vs_manuscript.md`, `tools/report_v2.py`.
 
 ---
 

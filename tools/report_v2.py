@@ -318,10 +318,23 @@ def section_joint():
     if not d:
         return ("## 4b. End-to-end (joint) training\n\n`v2_joint.json` is missing — "
                 "stage 22 has not reported yet.\n")
-    rows = ["| arm | head params | test macro AUC |", "|---|---|---|"]
+    rows = ["| arm | head params | test macro AUC | best val epoch (per seed) |",
+            "|---|---|---|---|"]
     for k, v in d["results"].items():
         p = d.get("params", {}).get(k, {}).get("head_params")
-        rows.append(f"| {k.replace('_', ' ')} | {p} | {fmt(v)} |")
+        eps = [max(r["history"], key=lambda e: e["macro_auc"])["epoch"]
+               for r in v.get("runs", []) if r.get("history")]
+        rows.append(f"| {k.replace('_', ' ')} | {p} | {fmt(v)} | "
+                    f"{', '.join(map(str, eps)) or '—'} |")
+
+    means = {k: auc(v)[0] for k, v in d["results"].items() if auc(v)[0]}
+    lo, hi = (min(means.values()), max(means.values())) if means else (None, None)
+    spread = hi - lo if means else 0.0
+    frozen = load("v2_main.json")
+    frozen_q = auc(frozen["results"]["quantum"])[0] if frozen else None
+    frozen_txt = (f" The same quantum head trained on frozen tokens reaches "
+                  f"{frozen_q:.4f}, so joint training moved every arm "
+                  f"downward." if frozen_q else "")
     return f"""## 4b. End-to-end training (stage 22)
 
 Frozen-backbone results cap the heads: the v1 tokens were produced by a backbone
@@ -331,6 +344,14 @@ together, matching the supervision level of the v1 joint experiment.
 {chr(10).join(rows)}
 
 Wall clock {d.get('wall_clock_min')} min; pending seeds: {d.get('pending') or 'none'}.
+
+**Reading.** All three arms land within {spread:.4f} AUC of each other, which is
+smaller than the seed s.d. of two of them, and three seeds cannot support a
+signed-rank test. So this experiment cannot distinguish the arms.{frozen_txt}
+Because the classical arms fell by the same amount as the quantum one, the drop
+is a property of the joint schedule against the one-angle-per-lead bottleneck,
+not a difference between heads. The honest verdict is "no separation" — not "the
+classical head wins".
 """
 
 

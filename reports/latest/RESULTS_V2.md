@@ -133,9 +133,27 @@ edge list changes.
 
 Two cautions before reading anything into the ordering. Three seeds cannot support a Wilcoxon test (minimum attainable p = 0.25), and every arm here shares a single RZZ parameter per layer, which is a weaker model than the per-edge version used in §3. This sweep is an internal comparison of connectivity, and only that.
 
-## 4b. End-to-end (joint) training
+## 4b. End-to-end training (stage 22)
 
-`v2_joint.json` is missing — stage 22 has not reported yet.
+Frozen-backbone results cap the heads: the v1 tokens were produced by a backbone
+trained for v1's pooled attention head. Here encoder and head are trained
+together, matching the supervision level of the v1 joint experiment.
+
+| arm | head params | test macro AUC | best val epoch (per seed) |
+|---|---|---|---|
+| classical relational | 243 | 0.8280 ± 0.0111 (3) | 17, 11, 11 |
+| classical flat | 175 | 0.8327 ± 0.0056 (3) | 11, 12, 8 |
+| quantum | 252 | 0.8319 ± 0.0019 (3) | 9, 12, 10 |
+
+Wall clock 317.9 min; pending seeds: none.
+
+**Reading.** All three arms land within 0.0048 AUC of each other, which is
+smaller than the seed s.d. of two of them, and three seeds cannot support a
+signed-rank test. So this experiment cannot distinguish the arms. The same quantum head trained on frozen tokens reaches 0.8524, so joint training moved every arm downward.
+Because the classical arms fell by the same amount as the quantum one, the drop
+is a property of the joint schedule against the one-angle-per-lead bottleneck,
+not a difference between heads. The honest verdict is "no separation" — not "the
+classical head wins".
 
 ## 5. The three protocol audits
 

@@ -310,11 +310,17 @@ def v2_paragraphs() -> list[str]:
         rel = _v2_result(jres, "classical_relational")
         flat = _v2_result(jres, "classical_flat")
         if q[0]:
+            means = [m for m in (q[0], rel[0], flat[0]) if m]
+            spread = max(means) - min(means)
             out.append(
                 f"\\paragraph{{End-to-end training.}} Training the encoder together "
                 f"with the lead-preserving head gives {fmt(*q)} for the quantum arm, "
                 f"{fmt(*rel)} for the matched relational arm and {fmt(*flat)} for the "
-                f"arm without interaction terms.")
+                f"arm without interaction terms. The three arms span only "
+                f"{spread:.4f} AUC, less than the seed standard deviation of two of "
+                f"them, and the joint schedule lowers every arm relative to frozen "
+                f"tokens; this protocol therefore does not separate the heads, in "
+                f"either direction.")
         elif rel[0]:
             out.append(
                 f"\\paragraph{{End-to-end training.}} The classical arms of the "

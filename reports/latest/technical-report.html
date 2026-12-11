@@ -404,6 +404,7 @@
         <a href="#s10">10 · Yeniden üretim</a>
         <a href="#s11">11 · Altyapı</a>
         <a href="#s12">12 · Sonraki adımlar</a>
+        <a href="#s13">13 · v2 lead-koruyan</a>
       </nav>
     </aside>
 
@@ -427,6 +428,11 @@
           <b>Karşılaştırma çerçevesi.</b> Lead-aware model tüm 12-kanal klasik baz çizgileri marjinal
           geçiyor (0.9119 vs en iyi baz çizgi bi-GRU 0.9107) — ama eşleştirilmiş testte bu fark
           <b>anlamlı değil</b>: Δ = +0.0018, CI [−0.0036, +0.0074], p = 0.51.
+        </div>
+        <div class="note">
+          <b>Bu bölüm v1 içindir.</b> Yukarıdaki beş bulgu, lead'leri <em>havuzlayan</em> readout'a
+          aittir. El yazmasının asıl iddiası — lead kimliğinin devre içinde korunması — ayrı bir
+          çalışma olarak kuruldu ve sonucu ters yönde: <a href="#s13">§13</a>.
         </div>
       </section>
 
@@ -851,9 +857,10 @@ python tools/report.py</code></pre>
       <section id="s12">
         <div class="sec-head"><span class="sec-num">12</span><h2>Sonraki adımlar</h2></div>
         <ol>
-          <li>Joint eğitimde devre gradyan normunu epoch boyunca izle — "mimari mi optimizasyon mu"
-            sorusunu kapatır.</li>
-          <li>Tek-lead anomalisini 10 seed ile tekrar et; gerçekse klinik olarak en ilginç bulgu bu.</li>
+          <li><s>Joint eğitimde devre gradyan normunu epoch boyunca izle</s> — yapıldı: stage 20,
+            son katmanın kenar gradyanı dönüşsüz okumada tam sıfır (<a href="#s13">§13.3</a>).</li>
+          <li><s>Tek-lead anomalisini 10 seed ile tekrar et</s> — yapıldı: Δ = +0.0003, yani gürültü
+            (<a href="#s13">§13.4</a>).</li>
           <li>Aynı frozen feature cache ile fiziksel donanımda readout çalıştır.</li>
           <li>Görevi zorlaştır: 20+ diagnostik ifade, multi-label — tavan etkisi kalksın.</li>
           <li>Anatomik önsel işe yaramadığına göre learnable / adaptive graf dene.</li>
@@ -861,8 +868,124 @@ python tools/report.py</code></pre>
         </ol>
       </section>
 
+      <section id="s13">
+        <div class="sec-head"><span class="sec-num">13</span><h2>v2 — lead-koruyan mimari</h2></div>
+
+        <p>El yazması, her lead'in kuantum devre içinde kimliğini koruduğunu ve fizyolojik lead
+          ilişkilerinin doğrudan dolanıklık kapılarıyla kurulduğunu iddia ediyor. v1 bunu test
+          etmiyordu: on iki token'ı havuzlayıp 96 boyutlu tek vektörü genel bir VQC'ye veriyordu.
+          v2, iddiayı olduğu gibi kurar — lead başına bir qubit (her zaman 12), havuzlama yok, her
+          lead bağımsız olarak tek açıya sıkıştırılır, kenarlara <code>RZZ</code>, ölçümden önce sabit
+          <code>RY(π/4)</code> taban dönüşü. Üç kol aynı token'ları, split'i, bütçeyi ve seed'leri
+          paylaşır; yalnızca lead'lerin birbirleriyle konuşma biçimi değişir.</p>
+
+        <h3>13.1 · Ana karşılaştırma (dondurulmuş token'lar, 5 seed)</h3>
+        <div class="tablewrap">
+          <table>
+            <caption>12 qubit, fizyolojik RZZ, beş seed. Mutlak seviyeler v1 ile kıyaslanamaz —
+              bu kollar donmuş per-lead token'lar üzerinde eğitildi.</caption>
+            <thead><tr><th>Kol</th><th class="num">Head parametresi</th><th class="num">Test macro AUC</th></tr></thead>
+            <tbody>
+              <tr class="hi"><td>Kuantum (lead başına qubit)</td><td class="num">252</td><td class="num">0.8524 ± 0.0031</td></tr>
+              <tr><td>Klasik ilişkisel (aynı kenarlar)</td><td class="num">243</td><td class="num">0.8511 ± 0.0049</td></tr>
+              <tr><td>Klasik, etkileşim terimleri kaldırılmış</td><td class="num">175</td><td class="num">0.8481 ± 0.0029</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="tablewrap">
+          <table>
+            <caption>Aynı verinin iki tahmincisi ters yönde; ikisi de raporlanıyor.</caption>
+            <thead><tr><th>Tahminci</th><th class="num">Δ (kuantum − ilişkisel)</th><th class="num">p</th></tr></thead>
+            <tbody>
+              <tr><td>Seed-başına Wilcoxon (n=5)</td><td class="num">+0.0012</td><td class="num">0.44</td></tr>
+              <tr><td>5-seed ensemble, hasta-bootstrap (1877 hasta)</td><td class="num neg">−0.0072 [−0.0133, −0.0013]</td><td class="num">0.014</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>v1'deki açık −0.0047 idi (hasta CI [−0.0068, −0.0025]). Lead kimliği devreye taşınınca
+          seed-başına fark <b>+0.0012</b>'ye iniyor: v1'in açığı havuzlamadan kaynaklanıyordu. Ama
+          kuantum, aynı kenar listesine sahip klasik ilişkisel modeli de <b>geçmiyor</b>.</p>
+
+        <h3>13.2 · Topoloji yük taşımıyor (7 topoloji, hepsi 212 parametre)</h3>
+        <div class="tablewrap">
+          <table>
+            <caption>Kayıt, parametre sayısı, bütçe ve seed'ler sabit; yalnızca kenar listesi değişiyor.</caption>
+            <thead><tr><th>Topoloji</th><th class="num">Kenar</th><th class="num">Test macro AUC</th></tr></thead>
+            <tbody>
+              <tr class="hi"><td>Entanglement yok</td><td class="num">0</td><td class="num">0.8469 ± 0.0028</td></tr>
+              <tr><td>Fizyolojik</td><td class="num">21</td><td class="num">0.8460 ± 0.0024</td></tr>
+              <tr><td>Random, kenar-eşleşmiş</td><td class="num">21</td><td class="num">0.8446 ± 0.0046</td></tr>
+              <tr><td>Tam bağlı</td><td class="num">66</td><td class="num">0.8445 ± 0.0016</td></tr>
+              <tr><td>Ring</td><td class="num">12</td><td class="num">0.8424 ± 0.0040</td></tr>
+              <tr><td>Derece-koruyan random</td><td class="num">21</td><td class="num">0.8411 ± 0.0068</td></tr>
+              <tr><td>Lineer</td><td class="num">11</td><td class="num">0.8407 ± 0.0026</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <figure>
+          <img src="figures/fig_v2_topologies.png" alt="Yedi entanglement topolojisinin test macro AUC değerleri">
+          <figcaption>Tablonun tamamı 0.0062 AUC, en büyük seed s.d. 0.0068 — hiçbir topoloji gürültüden
+            ayrışmıyor. En iyi kol dolanıklığı hiç olmayan kol.</figcaption>
+        </figure>
+
+        <h3>13.3 · Devre doğrulaması</h3>
+        <p>RZZ Z tabanında köşegendir; fazı <code>&lt;Z&gt;</code>'ye ancak sonradan gelen köşegen
+          olmayan bir kapı ile yansır. Ölçüm, ilk yazdığım "dönüşsüzken tüm RZZ gradyanları
+          sıfırdır" ifadesini düzeltti: depth ≥ 2'de ara katmanlar bir sonraki katmanın
+          <code>RY</code>'si sayesinde yaşıyor, ama <b>son katman her zaman ölü</b> (≤ 3e-16);
+          depth 1'de ise hepsi ölü.</p>
+        <div class="tablewrap">
+          <table>
+            <caption>Stage 20, 12-qubit kayıt, derinlik 2, yedi topoloji.</caption>
+            <thead><tr><th>Kontrol</th><th class="num">Değer</th></tr></thead>
+            <tbody>
+              <tr><td>Analitik vs sonlu-fark gradyan hatası</td><td class="num">1.7e-5</td></tr>
+              <tr><td>Son katman ‖∂⟨Z⟩/∂θ<sub>RZZ</sub>‖, taban dönüşlü</td><td class="num">2.0e-2</td></tr>
+              <tr><td>Son katman ‖∂⟨Z⟩/∂θ<sub>RZZ</sub>‖, dönüşsüz</td><td class="num neg">≤ 3e-16</td></tr>
+              <tr><td>Kenarsız topoloji</td><td class="num">0</td></tr>
+              <tr><td>Kenar başına lead-etkisi: fizyolojik / tam bağlı</td><td class="num">9.7e-2 / 2.1e-2</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <figure>
+          <img src="figures/fig_v2_entangling.png" alt="Katman başına RZZ gradyan normu, taban dönüşlü ve dönüşsüz">
+          <figcaption>Son katmanın kenar parametreleri dönüşsüz okumada tam olarak sıfır gradyan alıyor.
+            Taban dönüşü kozmetik değil.</figcaption>
+        </figure>
+
+        <h3>13.4 · Denetimler</h3>
+        <div class="tablewrap">
+          <table>
+            <caption>v1'de bulunan üç protokol kusuru ve ölçülen sonuçları.</caption>
+            <thead><tr><th>Denetim</th><th>Sonuç</th></tr></thead>
+            <tbody>
+              <tr><td>Tek-lead, 10 seed</td><td>Kuantum 0.8128 ± 0.0014, klasik 0.8125 ± 0.0014, <b>Δ = +0.0003</b> — v1'in +0.0036'sı seed gürültüsüymüş</td></tr>
+              <tr><td>Veri verimliliği, alt küme başına encoder</td><td>%5 → 0.7623, %25 → 0.8600, %100 → 0.9033 (kuantum); %5 → 0.7664, %25 → 0.8682, %100 → 0.9106 (klasik)</td></tr>
+              <tr><td>Normalizasyon, aynı süreç</td><td>lead z 0.9033 ↔ record z 0.9033 (kuantum), 0.9111 ↔ 0.9113 (klasik) — <b>ölçülebilir maliyet yok</b></td></tr>
+              <tr><td>Uçtan uca (joint), 3 seed</td><td>Kuantum 0.8319 ± 0.0019, ilişkisel 0.8280 ± 0.0111, etkileşimsiz 0.8327 ± 0.0056 — açıklık 0.0048, <b>ayrışma yok</b></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>Joint eğitim tüm kolları donmuş token seviyesinin altına indiriyor (0.83 vs 0.85), klasik
+          kollar dahil. Yani düşüş kuantuma özgü değil; tek-açı/lead darboğazına karşı joint programın
+          yetersizliği. O deney "klasik kazanıyor" demiyor, "ayrışma yok" diyor.</p>
+
+        <div class="note">
+          <b>Ne iddia edilebilir.</b> Lead kimliğini devreye taşımak, v1'in havuzlamadan kaynaklanan
+          açığını kapatıyor; kuantum kol, aynı kenarlara ve eşleştirilmiş parametre sayısına sahip
+          klasik ilişkisel kolla seed-başına eşit.
+          <b>Ne iddia edilemez.</b> Bu devrenin klasik ilişkisel modele üstünlüğü — ne donmuş token
+          ne joint protokolünde böyle bir ayrışma var — ve fizyolojik topolojinin işe yaradığı: sabit
+          parametre sayısında hiçbir kenar kümesi dolanıklığı tamamen kaldırmayı geçmiyor.
+        </div>
+
+        <p class="small">Tam tablolar: <code>reports/latest/RESULTS_V2.md</code> · denetim:
+          <code>docs/AUDIT_v1_vs_manuscript.md</code> · üretim: <code>tools/report_v2.py</code>,
+          <code>notebooks/15…22</code>.</p>
+      </section>
+
       <footer>
-        Kaynak: <code>~/Documents/hqnn</code> · commit <code>d67f67e</code> · üretim
+        Kaynak: <code>~/Documents/hqnn</code> · commit <code>44766da</code> · üretim
         <code>tools/report.py</code> ve <code>tools/manuscript.py</code> üzerinden artefaktlardan.
         Uzun sürüm: <code>docs/TECHNICAL_REPORT.md</code>.
       </footer>
